@@ -38,11 +38,18 @@ def validate_decision(data: dict, available: int) -> Decision:
     action = data.get("decision")
     reason = data.get("reason_code")
     amount = data.get("amount_minor")
-    fields = data.get("missing_fields") or []
+    fields = data.get("missing_fields", [])
     if action not in ("approve", "reject", "need_info"):
         raise InvalidDecision("invalid_action")
     if not isinstance(reason, str) or reason not in REASONS:
         raise InvalidDecision("invalid_reason")
+    allowed_reasons = {
+        "approve": {"eligible"},
+        "reject": {"duplicate_request", "outside_policy"},
+        "need_info": {"missing_details"},
+    }
+    if reason not in allowed_reasons[action]:
+        raise InvalidDecision("inconsistent_reason")
     if action == "approve":
         if type(amount) is not int or not 0 < amount <= available:
             raise InvalidDecision("invalid_amount")

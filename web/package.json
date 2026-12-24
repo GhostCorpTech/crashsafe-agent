@@ -1,0 +1,27 @@
+{
+  "name": "crashsafe-agent-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "format": "prettier --write src index.html vite.config.ts",
+    "lint": "prettier --check src index.html vite.config.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.563.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "playwright": "^1.57.0",
+    "prettier": "^3.7.4",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0"
+  }
+}

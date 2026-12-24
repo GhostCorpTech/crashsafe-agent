@@ -1,0 +1,15 @@
+name: crashsafe-matrix
+services:
+  evaluation:
+    build: {context: ., target: evaluation}
+    network_mode: none
+    cpus: 3
+    mem_limit: 3000m
+    pids_limit: 320
+    shm_size: 160m
+    logging: {driver: json-file, options: {max-size: "5m", max-file: "2"}}
+    volumes: [results:/results]
+    security_opt: ["no-new-privileges:true"]
+    command: ["--profile","final","--output","/results/final","--jobs","3"]
+volumes:
+  results: {}
