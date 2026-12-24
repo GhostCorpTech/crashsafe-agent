@@ -40,7 +40,8 @@ def test_naive_replays_real_refund_after_connection_drops(lab):
     ],
 )
 def test_post_commit_loss_is_resolved_under_gateway_contract(lab, variant, mode, count, status):
-    run = lab.seed(variant, mode)
+    # Keep B's first search empty even on a host with slow process startup.
+    run = lab.seed(variant, mode, visibility_ms=30_000 if variant == "checkpoint" else 1200)
     lab.arm(run["id"], "drop_after")
     finished = lab.drive(run["id"])
     ledger = lab.witness(run["id"])

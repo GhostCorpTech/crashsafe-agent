@@ -28,6 +28,7 @@ class WorldFault:
     delay_ms: int = 0
     observed: int = 0
     applied: bool = False
+    applied_at: float | None = None
     in_flight: int = 0
 
 
@@ -66,8 +67,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Connection", "close")
-        self.end_headers()
-        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+        with contextlib.suppress(ConnectionError):
+            self.end_headers()
             self.wfile.write(payload)
 
     def json(self, status: int, data: dict) -> None:
@@ -100,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "observed": world.observed if world else 0,
                         "applied": bool(world and world.applied),
+                        "applied_at": world.applied_at if world else None,
                         "in_flight": world.in_flight if world else 0,
                     },
                 )
@@ -154,6 +156,7 @@ class Handler(BaseHTTPRequestHandler):
     def mark_fault(self, run_id: UUID) -> None:
         with self.server.lock:
             self.server.worlds[run_id].applied = True
+            self.server.worlds[run_id].applied_at = time.monotonic()
 
     def exchange(
         self,
@@ -217,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json(404, {"detail": "route_not_found"})
         except (ValueError, AttributeError):
             self.json(400, {"detail": "invalid_request"})
-        except (TimeoutError, BrokenPipeError, ConnectionResetError):
+        except (TimeoutError, ConnectionError):
             self.disconnect()
 
     do_GET = do_POST = do_PUT = do_DELETE = dispatch
