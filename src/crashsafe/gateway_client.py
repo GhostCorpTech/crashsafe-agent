@@ -22,10 +22,10 @@ def exact(receipt: dict, expected: dict) -> bool:
 
 
 class GatewayClient:
-    def __init__(self, url: str, run_id: UUID, token: str, timeout: float):
+    def __init__(self, url: str, run_id: UUID, token: str, timeout: float, *, fence: int):
         self.client = httpx.Client(
             base_url=f"{url.rstrip('/')}/work/{run_id}/",
-            headers={"Authorization": f"Bearer {token}"},
+            headers={"Authorization": f"Bearer {token}", "X-Worker-Fence": str(fence)},
             timeout=timeout,
             trust_env=False,
             follow_redirects=False,
