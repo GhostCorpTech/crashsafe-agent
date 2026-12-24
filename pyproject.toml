@@ -1,0 +1,34 @@
+[project]
+name = "crashsafe-agent"
+version = "1.0.0"
+description = "A fault-injection lab for recovering simulated refund workflows"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.128,<1",
+  "httpx==0.28.1",
+  "psycopg[binary,pool]>=3.2.9,<4",
+  "pydantic>=2.12,<3",
+  "uvicorn>=0.40,<1",
+]
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.150,<7",
+  "pytest>=9,<10",
+  "ruff>=0.14,<1",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+markers = ["integration: requires two real PostgreSQL databases", "linux: requires Linux process signals"]
