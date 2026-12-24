@@ -11,6 +11,7 @@ __pycache__/
 *.py[cod]
 *.log
 .pytest_cache/
+/pytest-cache-files-*/
 .ruff_cache/
 .hypothesis/
 .coverage
