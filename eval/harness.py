@@ -195,6 +195,9 @@ class Lab:
             ).fetchone()
 
     def worker(self, run_id: UUID, **settings: str) -> subprocess.Popen:
+        for stale in self.procs.copy():
+            if stale.poll() is not None:
+                self.procs.discard(stale)
         proc = spawn_worker(run_id, AGENT_DSN=self.agent_dsn, PROXY_URL=self.proxy_url, **settings)
         self.procs.add(proc)
         return proc
