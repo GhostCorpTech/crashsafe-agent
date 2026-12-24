@@ -119,7 +119,7 @@ def index_data(manifest: dict, rows: list[dict]) -> dict[str, dict]:
     expected = {
         f"{fault.id}-{i:03}:{variant}:{mode}"
         for fault in FAULTS
-        if manifest["profile"] == "final" or fault.id in SMOKE
+        if manifest["profile"] in ("final", "native") or fault.id in SMOKE
         for i in range(fault.count if manifest["profile"] == "final" else 1)
         for variant in VARIANTS
         for mode in MODES
@@ -133,7 +133,7 @@ def index_data(manifest: dict, rows: list[dict]) -> dict[str, dict]:
     expected |= {
         f"{kind}-{mutation}:full:{mode}"
         for mutation, mode, fault in MUTATIONS
-        if fault != "F12" or manifest["system"] == "Linux"
+        if fault != "F12" or manifest["system"] == "Linux" or manifest["profile"] == "native"
         for kind in ("control", "mutation")
     }
     index = {row["id"]: row for row in rows}
@@ -155,7 +155,11 @@ def render(manifest, rows) -> str:
     index = index_data(manifest, rows)
     primary = [r for r in rows if r["scenario"].startswith("F")]
     complete = manifest["profile"] == "final"
-    title = "Final fault matrix" if complete else "Portable smoke evaluation"
+    title = {
+        "final": "Final fault matrix",
+        "native": "Native fault evaluation",
+        "smoke": "Portable smoke evaluation",
+    }[manifest["profile"]]
     lines = [
         f"# {title}",
         "",
@@ -169,7 +173,7 @@ def render(manifest, rows) -> str:
                 "stratum. They apply to the tested mixture."
             )
             if complete
-            else "Descriptive counts from the smoke profile. The final Linux matrix has separate coverage."
+            else "Descriptive counts on this host. The final Linux protocol uses a larger sample."
         ),
         "",
         "| Variant | Mode | N | Bad | Duplicates | No payment | Wrong fields | Reviews | "
@@ -273,13 +277,42 @@ def render(manifest, rows) -> str:
         "The observer supplies posting counts. A missing payment can coexist with an open "
         "review. See the raw rows for separately timed process and network evidence.",
     ]
+    lines += [
+        "",
+        "## Payment integrity by strategy",
+        "",
+        "| Strategy | Primary trials | Duplicate cases | Missing postings | Reviews | Confirmed with correct payment |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for variant in VARIANTS:
+        values = [metrics(r) for r in primary if r["variant"] == variant]
+        totals = [
+            sum(v[key] for v in values) for key in ("duplicate", "missing", "review", "confirmed")
+        ]
+        lines.append(f"| {variant} | {len(values)} | " + " | ".join(map(str, totals)) + " |")
+    lines += ["", "## Ordered receipt checks", ""]
+    for component in ("crm", "mail"):
+        extra = sum(max(0, len(row["ledger"][component]) - 1) for row in primary)
+        absent = sum(not row["ledger"][component] and metrics(row)["confirmed"] for row in primary)
+        lines.append(
+            f"- {component.upper()} · {extra} extra effects, {absent} missing after a verified refund."
+        )
+    if not complete:
+        lines += ["", "## How to read a zero count", ""]
+        n = sum(r["mode"] == "A" and r["variant"] == "full" for r in primary)
+        limit = -math.expm1(math.log(0.05) / n)
+        lines.append(
+            f"For illustration only, a zero count in {n} independent draws would give "
+            f"a one-sided 95% upper bound of {100 * limit:.2f}%. Each cell here uses fixed fault "
+            "locations with sparse sampling. This is a calculation example, not an estimate of field risk."
+        )
     return "\n".join(lines) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description="Rebuild the evaluation report offline")
-    parser.add_argument("--data", type=Path, default=Path("eval/data/smoke"))
-    parser.add_argument("--output", type=Path, default=Path("docs/SMOKE.md"))
+    parser.add_argument("--data", type=Path, default=Path("eval/data/native"))
+    parser.add_argument("--output", type=Path, default=Path("docs/NATIVE.md"))
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     manifest, rows = read(args.data)

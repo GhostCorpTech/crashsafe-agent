@@ -13,6 +13,7 @@ class Gate:
     fence: int
     arrived: Event = field(default_factory=Event)
     release: Event = field(default_factory=Event)
+    pid: int | None = None
 
 
 class Controller:
@@ -22,13 +23,14 @@ class Controller:
         self.token = token_urlsafe(32)
         self.url = ""
 
-    def hit(self, point: str, run_id: UUID, fence: int) -> None:
+    def hit(self, point: str, run_id: UUID, fence: int, pid: int | None = None) -> None:
         with self.lock:
             gate = next(
                 (g for g in self.gates.get(run_id, ()) if (g.point, g.fence) == (point, fence)),
                 None,
             )
         if gate:
+            gate.pid = pid
             gate.arrived.set()
             gate.release.wait(35)
 
@@ -64,7 +66,7 @@ class Controller:
                     self.send_error(400)
                     return
                 body = json.loads(self.rfile.read(size))
-                controller.hit(body["point"], UUID(body["run_id"]), body["fence"])
+                controller.hit(body["point"], UUID(body["run_id"]), body["fence"], body["pid"])
                 with suppress(ConnectionError):
                     self.send_response(204)
                     self.end_headers()

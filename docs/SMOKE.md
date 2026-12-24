@@ -2,18 +2,18 @@
 
 Windows · PostgreSQL 18.4 · 45 primary trials · 26 controls · 0 paid calls
 
-Descriptive counts from the smoke profile. The final Linux matrix has separate coverage.
+Descriptive counts on this host. The final Linux protocol uses a larger sample.
 
 | Variant | Mode | N | Bad | Duplicates | No payment | Wrong fields | Reviews | Unresolved | p50 / p95 ms, confirmed | 95% bound for bad |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| naive | A | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 3266 / 4688 | — |
-| naive | B | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 4070 / 5328 | — |
-| naive | C | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 3226 / 4688 | — |
-| checkpoint | A | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 2312 / 5469 | — |
-| checkpoint | B | 5 | 1 | 1 | 0 | 0 | 0 | 0 | 2382 / 4563 | — |
-| checkpoint | C | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 3250 / 4641 | — |
-| full | A | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 1062 / 5297 | — |
-| full | B | 5 | 2 | 0 | 2 | 0 | 2 | 0 | 1468 / 8187 | — |
+| naive | A | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 3454 / 4219 | — |
+| naive | B | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 3711 / 4610 | — |
+| naive | C | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 2852 / 4203 | — |
+| checkpoint | A | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 3141 / 4563 | — |
+| checkpoint | B | 5 | 1 | 1 | 0 | 0 | 0 | 0 | 3016 / 4218 | — |
+| checkpoint | C | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 2852 / 4219 | — |
+| full | A | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 1328 / 4735 | — |
+| full | B | 5 | 2 | 0 | 2 | 0 | 2 | 0 | 1844 / 7454 | — |
 | full | C | 5 | 2 | 0 | 2 | 0 | 5 | 0 | — / — | — |
 
 ## Results by fault
@@ -86,3 +86,20 @@ A/A outcome comparisons raised 0 alerts in 9 pairs.
 | F09-000:full:C | 1 |
 
 The observer supplies posting counts. A missing payment can coexist with an open review. See the raw rows for separately timed process and network evidence.
+
+## Payment integrity by strategy
+
+| Strategy | Primary trials | Duplicate cases | Missing postings | Reviews | Confirmed with correct payment |
+|---|---:|---:|---:|---:|---:|
+| naive | 15 | 9 | 0 | 0 | 6 |
+| checkpoint | 15 | 4 | 0 | 0 | 11 |
+| full | 15 | 0 | 4 | 7 | 8 |
+
+## Ordered receipt checks
+
+- CRM · 0 extra effects, 0 missing after a verified refund.
+- MAIL · 0 extra effects, 0 missing after a verified refund.
+
+## How to read a zero count
+
+For illustration only, a zero count in 5 independent draws would give a one-sided 95% upper bound of 45.07%. Each cell here uses fixed fault locations with sparse sampling. This is a calculation example, not an estimate of field risk.

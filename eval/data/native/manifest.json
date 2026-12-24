@@ -1,0 +1,12 @@
+{
+  "profile": "native",
+  "planned": 163,
+  "seed": 54127,
+  "jobs": 3,
+  "system": "Windows",
+  "python": "3.12.14",
+  "agent_postgres": "18.4",
+  "gateway_postgres": "18.4",
+  "paid_calls": 0,
+  "source_digest": "36442b2c2f1156f06d7455bdec77fe977a192cc9ee2da4ed85d55b1fa58a6aef"
+}

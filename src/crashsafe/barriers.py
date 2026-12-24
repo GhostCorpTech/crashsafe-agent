@@ -21,7 +21,7 @@ def barrier_from_env() -> Barrier:
         with httpx.Client(timeout=40.0, trust_env=False) as client:
             response = client.post(
                 url,
-                json={"point": point, "run_id": str(run_id), "fence": fence},
+                json={"point": point, "run_id": str(run_id), "fence": fence, "pid": os.getpid()},
                 headers={"Authorization": f"Bearer {token}"},
             )
             response.raise_for_status()

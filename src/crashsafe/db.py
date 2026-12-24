@@ -16,6 +16,7 @@ class Database:
             dsn,
             kwargs={"row_factory": dict_row, "connect_timeout": 2},
             min_size=0,
+            check=ConnectionPool.check_connection,
             max_size=pool_size,
             timeout=3,
             open=True,

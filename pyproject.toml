@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi>=0.128,<1",
   "httpx==0.28.1",
+  "psutil>=7.0,<8 ; sys_platform == 'win32'",
   "psycopg[binary,pool]>=3.2.9,<4",
   "pydantic>=2.12,<3",
   "uvicorn>=0.40,<1",

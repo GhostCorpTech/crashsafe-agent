@@ -17,9 +17,10 @@ from uuid import UUID
 
 import psycopg
 
+from crashsafe.children import freeze_process, is_frozen, thaw_process
+from crashsafe.controller import Controller
 from crashsafe.db import ROOT
-from eval.controller import Controller
-from eval.harness import Lab, process_signal, stop_process, until
+from eval.harness import Lab, stop_process, until
 from eval.postgres import Postgres
 from eval.scenarios import BY_ID, CLEAN, FAULTS, MODES, MUTATIONS, SMOKE, VARIANTS, Fault
 
@@ -36,7 +37,7 @@ class Trial:
 
 def trials(profile: str, seed: int):
     rng = random.Random(seed)
-    primary = FAULTS if profile == "final" else tuple(BY_ID[key] for key in SMOKE)
+    primary = FAULTS if profile in ("final", "native") else tuple(BY_ID[key] for key in SMOKE)
     for fault in primary:
         for index in range(fault.count if profile == "final" else 1):
             variants = list(product(VARIANTS, MODES))
@@ -50,7 +51,7 @@ def trials(profile: str, seed: int):
         yield Trial("aa-right", clean_seed, variant, mode, CLEAN)
     for mutation, mode, fault_id in MUTATIONS:
         fault = BY_ID[fault_id]
-        if fault.action == "freeze" and os.name != "posix":
+        if fault.action == "freeze" and os.name != "posix" and profile == "smoke":
             continue
         mutation_seed = rng.randrange(2**32)
         yield Trial(f"control-{mutation}", mutation_seed, "full", mode, fault)
@@ -78,17 +79,12 @@ def wait_gate(gate):
         raise TimeoutError(f"barrier_not_reached_{gate.point}")
 
 
-def frozen(pid: int):
-    return any(
-        line.startswith("State:\tT")
-        for line in Path(f"/proc/{pid}/status").read_text().splitlines()
-    )
-
-
 def inject_process(lab, controller, run_id, fault, env, clusters):
     with controller.gate(run_id, fault.point, 1) as first:
         worker = lab.worker(run_id, **env)
         wait_gate(first)
+        if first.pid is not None and worker.pid != first.pid:
+            raise RuntimeError("gate_child_pid_mismatch")
         applied_at = time.monotonic()
         if fault.action == "kill":
             worker.kill()
@@ -103,17 +99,33 @@ def inject_process(lab, controller, run_id, fault, env, clusters):
         if fault.action.startswith("restart_"):
             conn = clusters[fault.action.removeprefix("restart_")]
             result = conn.restart()
+            # Recheck the harness pool outside the worker. Requests from the worker
+            # still see the actual database interruption and use normal recovery.
+            if fault.action == "restart_agent":
+                lab.db.pool.check()
+
+                def recovered():
+                    try:
+                        return lab.row(run_id)
+                    except (psycopg.OperationalError, TimeoutError):
+                        return None
+
+                until(recovered, 12)
+            else:
+                # The read-only observer has its own pool and must also reconnect.
+                until(lambda: lab.gateway.get("/health").is_success, 20)
+                until(lambda: lab.observer.get("/health").is_success, 20)
             first.release.set()
             worker.wait(timeout=12)
             return applied_at, {"mechanism": "postgres_restart", **result}
-        process_signal(worker, signal.SIGSTOP)
-        until(lambda: frozen(worker.pid), 3)
+        freeze_process(worker)
+        until(lambda: is_frozen(worker.pid), 3)
         try:
             until(lambda: lab.row(run_id)["runnable"], 8)
             with controller.gate(run_id, "before_plan", 2) as second:
                 replacement = lab.worker(run_id, **env)
                 wait_gate(second)
-                process_signal(worker, signal.SIGCONT)
+                thaw_process(worker)
                 first.release.set()
                 worker.wait(timeout=12)
                 second.release.set()
@@ -122,7 +134,7 @@ def inject_process(lab, controller, run_id, fault, env, clusters):
             if worker.poll() is None:
                 stop_process(worker)
         return applied_at, {
-            "mechanism": "SIGSTOP",
+            "mechanism": "SIGSTOP" if os.name == "posix" else "Windows suspend",
             "old_pid": worker.pid,
             "replacement_pid": replacement.pid,
             "fence": 2,
@@ -285,11 +297,11 @@ def execute(args):
                 trial for trial in planned if not trial.fault.action.startswith("restart_")
             ]
             exclusive = [trial for trial in planned if trial.fault.action.startswith("restart_")]
+            for trial in exclusive:
+                record(case(trial, lab, control, clusters))
             with ThreadPoolExecutor(jobs) as pool:
                 for row in pool.map(lambda trial: case(trial, lab, control, clusters), independent):
                     record(row)
-            for trial in exclusive:
-                record(case(trial, lab, control, clusters))
         print(f"Wrote {count} trials to {raw_file}", flush=True)
 
 
@@ -297,13 +309,15 @@ def main():
     parser = argparse.ArgumentParser(
         description="Run real failure scenarios against a simulated gateway"
     )
-    parser.add_argument("--profile", default="smoke", choices=("smoke", "final"))
+    parser.add_argument("--profile", default="smoke", choices=("smoke", "native", "final"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/matrix"))
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--seed", type=int, default=54127)
     parser.add_argument("--existing", action="store_true", help="Use two isolated local test DSNs")
     parser.add_argument("--pg-bin", type=Path, default=None)
     args = parser.parse_args()
+    if args.profile == "native" and args.existing:
+        parser.error("native requires isolated PostgreSQL clusters")
     if args.profile == "final" and (sys.platform != "linux" or args.existing):
         parser.error("the final profile requires Linux and evaluation-owned PostgreSQL clusters")
     if args.output.exists() and any(args.output.iterdir()):
