@@ -23,8 +23,9 @@ from crashsafe.commands import apply, current_plan, finish_model, owned_run, rep
 from crashsafe.db import Database
 from crashsafe.decision import EXAMPLES, decide_while_connected, live_cap
 from crashsafe.domain import TERMINAL, Mode, Variant
-from crashsafe.http_support import bearer, digest, storage_errors
+from crashsafe.http_support import storage_errors
 from crashsafe.store import Conflict, make_run, save_decision, transition
+from crashsafe.tokens import bearer, digest
 
 
 class Input(BaseModel):

@@ -2,12 +2,14 @@ FROM python:3.12-slim-bookworm AS dependencies
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src:/app PATH=/app/.venv/bin:$PATH
 COPY pyproject.toml uv.lock .python-version ./
-RUN pip install --no-cache-dir uv==0.14.0 && uv sync --frozen --no-dev --no-install-project --no-python-downloads
+# Workers start after every crash. Bytecode in the image keeps that start short.
+RUN pip install --no-cache-dir uv==0.14.0 && uv sync --frozen --no-dev --no-install-project --no-python-downloads --compile-bytecode
 
 FROM dependencies AS backend
 COPY src ./src
 COPY services ./services
 COPY db ./db
+RUN python -m compileall -q src services
 USER 10001:10001
 CMD ["uvicorn","crashsafe.api:create_api","--factory","--host","0.0.0.0","--no-access-log","--port","8000"]
 

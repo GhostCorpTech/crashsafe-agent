@@ -9,8 +9,8 @@ from fastapi import HTTPException
 from psycopg import Connection
 
 from crashsafe.db import Database
-from crashsafe.http_support import digest
 from crashsafe.store import make_session
+from crashsafe.tokens import digest
 
 
 def create_key(conn: Connection, limit: int) -> tuple[UUID, str]:

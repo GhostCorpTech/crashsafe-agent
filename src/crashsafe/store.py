@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from crashsafe.db import Database
 from crashsafe.domain import refund_payload, validate_decision
-from crashsafe.http_support import digest
+from crashsafe.tokens import digest
 
 
 class LeaseLost(Exception):
