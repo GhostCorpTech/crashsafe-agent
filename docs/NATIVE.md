@@ -2,7 +2,7 @@
 
 Windows · PostgreSQL 18.4 · 135 primary trials · 28 controls · 0 paid calls
 
-Descriptive counts on this host. The final Linux protocol uses a larger sample.
+Descriptive counts on this host. The Linux matrix in MATRIX.md uses a larger sample.
 
 | Variant | Mode | N | Bad | Duplicates | No payment | Wrong fields | Reviews | Unresolved | p50 / p95 ms, confirmed | 95% bound for bad |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -162,19 +162,23 @@ Descriptive counts on this host. The final Linux protocol uses a larger sample.
 
 A/A outcome comparisons raised 0 alerts in 9 pairs.
 
-| Ablation | Gateway | Expected regression observed |
-|---|---|---|
-| no_reconcile | A | yes |
-| no_window | B | yes |
-| unsafe_retry_b | B | yes |
-| unstable_key | A | yes |
-| no_fence | A | yes |
+Each ablation removes one mechanism from the protected agent and replays the same seed.
+
+| Removed mechanism | Gateway | Fault | Pairs | Pairs that got worse in the expected way |
+|---|---|---|---:|---:|
+| no_reconcile | A | F08 | 1 | 1 |
+| no_window | B | F08 | 1 | 1 |
+| unsafe_retry_b | B | F08 | 1 | 1 |
+| unstable_key | A | F08 | 1 | 1 |
+| no_fence | A | F12 | 1 | 1 |
 
 ## Late postings
 
-| Trial | Postings committed after the local outcome |
-|---|---:|
-| F09-000:full:C | 1 |
+Trials where the gateway committed a payment after the agent had already stopped.
+
+| Fault | Variant | Mode | Trials |
+|---|---|---|---:|
+| F09 | full | C | 1 |
 
 The observer supplies posting counts. A missing payment can coexist with an open review. See the raw rows for separately timed process and network evidence.
 

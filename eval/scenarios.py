@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from itertools import product
 
 VARIANTS = ("naive", "checkpoint", "full")
 MODES = ("A", "B", "C")
@@ -39,3 +40,36 @@ MUTATIONS = (
     ("unstable_key", "A", "F08"),
     ("no_fence", "A", "F12"),
 )
+
+
+def primary_faults(profile: str) -> tuple[Fault, ...]:
+    return tuple(BY_ID[key] for key in SMOKE) if profile == "smoke" else FAULTS
+
+
+def suffixes(profile: str) -> list[str]:
+    """Controls run once in the short profiles and as 40 seeded pairs in the final one."""
+    return [f"-{index:03}" for index in range(40)] if profile == "final" else [""]
+
+
+def active_mutations(profile: str, system: str):
+    # The portable smoke run on Windows leaves out process suspension.
+    return [m for m in MUTATIONS if m[2] != "F12" or system == "Linux" or profile != "smoke"]
+
+
+def declared_ids(profile: str, system: str) -> set[str]:
+    """Every trial a complete run must contain, fixed before the run starts."""
+    cells = list(product(VARIANTS, MODES))
+    ids = {
+        f"{fault.id}-{index:03}:{variant}:{mode}"
+        for fault in primary_faults(profile)
+        for index in range(fault.count if profile == "final" else 1)
+        for variant, mode in cells
+    }
+    for suffix in suffixes(profile):
+        ids |= {f"aa-{side}{suffix}:{v}:{m}" for side in ("left", "right") for v, m in cells}
+        ids |= {
+            f"{kind}-{name}{suffix}:full:{mode}"
+            for name, mode, _ in active_mutations(profile, system)
+            for kind in ("control", "mutation")
+        }
+    return ids

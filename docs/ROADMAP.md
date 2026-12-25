@@ -1,18 +1,17 @@
-# Release status
+# Roadmap
 
-| Item | Current state | Acceptance evidence |
-|---|---|---|
-| Key-free lab | Exercised on Windows with local PostgreSQL | [Desktop and mobile capture](../web/tools/capture.cjs), [comparison](images/comparison.png), [demo tests](../tests/test_demo.py) |
-| Recovery matrix | Native pass and independent smoke recorded | [Native receipts](../eval/data/native/), [smoke receipts](../eval/data/smoke/) |
-| Final Linux evaluation | Waiting for a Linux Docker host | [Manual workflow](../.github/workflows/matrix.yml), 9,000 primary trials and 28 controls, inspected observer receipts and validated controls |
-| Live claims | Pilot collected synthetic responses including format errors and timeouts | [Decision evidence](PILOT.md). Reassess latency and missing usage before opening live access |
-| Public site | Deferred by the owner | Choose a server port and daily cap, verify private staging, TLS, WAF, event streaming, expiry, provider limits and restoration |
-| Release | Candidate in local Git | Clean upstream CI, approved evaluation, reviewed release assets and owner-issued tag |
+## Next
 
-## Next engineering checks
+- **Public lab.** The [server stack](DEPLOY.md) is ready. Before opening: choose a port and a daily budget, then rehearse on the server.
+- **A tool for the operator.** Today a review ends the run. A person should be able to attach a statement from the provider and either confirm the payment or release the reserve, with a second approval for a repeat.
+- **Failures during CRM and email.** The matrix breaks the refund step only. The policy for the other two is covered by unit tests, not by injected crashes.
 
-- Reconcile each usage gap against the provider account. Keep unknown reservations visible until billing can resolve them.
-- Capture a second process-level native run with server-style credentials. Recheck the send barrier when using virtual environments on other Windows builds.
-- Exercise bounded review queues with actual operational policies. The lab records an escalation. A real case would need a human workflow, an auditable resolution authority and provider statements.
-- Test backup restoration of the independent databases at deliberately different cutoffs. Verify every outstanding reservation before releasing any payment.
-- Validate a production adapter against documented idempotency retention, conflict semantics, lookup delays and notification guarantees before connecting it to real funds.
+## Known gaps
+
+- Two failures at once, such as a crash during recovery, are covered by the randomized test but not by the matrix.
+- The first pilot has unresolved costs. They stay on hold until compared with the provider's bill.
+- A backup of one database restored without the other has not been rehearsed.
+
+## Not planned
+
+A general workflow engine, a comparison of existing ones, real payments, several cooperating agents.

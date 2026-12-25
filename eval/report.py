@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from statistics import median
 
-from eval.scenarios import FAULTS, MODES, MUTATIONS, SMOKE, VARIANTS
+from eval.scenarios import FAULTS, MODES, VARIANTS, active_mutations, declared_ids, suffixes
 
 
 def read(directory: Path) -> tuple[dict, list[dict]]:
@@ -99,12 +99,16 @@ def clopper_bounds(successes: int, total: int, tail: float) -> tuple[float, floa
     return lower, upper
 
 
+def zero_bound(total: int) -> float:
+    """One-sided 95% upper bound, in percent, after zero events in independent trials."""
+    return -100 * math.expm1(math.log(0.05) / total)
+
+
 def interval(cases: list[dict], field: str, conditional: bool) -> str:
     if not conditional or not cases or any(metrics(row)["unresolved"] for row in cases):
         return "—"
     if all(not metrics(row)[field] for row in cases):
-        upper = -math.expm1(math.log(0.05) / len(cases))
-        return f"≤ {100 * upper:.3f}%"
+        return f"≤ {zero_bound(len(cases)):.3f}%"
     strata = Counter(row["fault"] for row in cases)
     successes = Counter(row["fault"] for row in cases if metrics(row)[field])
     lower, upper = 0.0, 0.0
@@ -116,26 +120,7 @@ def interval(cases: list[dict], field: str, conditional: bool) -> str:
 
 
 def index_data(manifest: dict, rows: list[dict]) -> dict[str, dict]:
-    expected = {
-        f"{fault.id}-{i:03}:{variant}:{mode}"
-        for fault in FAULTS
-        if manifest["profile"] in ("final", "native") or fault.id in SMOKE
-        for i in range(fault.count if manifest["profile"] == "final" else 1)
-        for variant in VARIANTS
-        for mode in MODES
-    }
-    expected |= {
-        f"aa-{side}:{variant}:{mode}"
-        for side in ("left", "right")
-        for variant in VARIANTS
-        for mode in MODES
-    }
-    expected |= {
-        f"{kind}-{mutation}:full:{mode}"
-        for mutation, mode, fault in MUTATIONS
-        if fault != "F12" or manifest["system"] == "Linux" or manifest["profile"] == "native"
-        for kind in ("control", "mutation")
-    }
+    expected = declared_ids(manifest["profile"], manifest["system"])
     index = {row["id"]: row for row in rows}
     if set(index) != expected or len(index) != len(rows) or len(index) != manifest["planned"]:
         raise ValueError("trial IDs do not match the predeclared coverage")
@@ -173,7 +158,7 @@ def render(manifest, rows) -> str:
                 "stratum. They apply to the tested mixture."
             )
             if complete
-            else "Descriptive counts on this host. The final Linux protocol uses a larger sample."
+            else "Descriptive counts on this host. The Linux matrix in MATRIX.md uses a larger sample."
         ),
         "",
         "| Variant | Mode | N | Bad | Duplicates | No payment | Wrong fields | Reviews | "
@@ -242,37 +227,54 @@ def render(manifest, rows) -> str:
                     + " | ".join(map(str, nums))
                     + f" | {bound} |"
                 )
+    repeats = suffixes(manifest["profile"])
+    pairs = [(v, m, s) for v in VARIANTS for m in MODES for s in repeats]
     false_alarms = sum(
-        clean_signature(index[f"aa-left:{v}:{m}"]) != clean_signature(index[f"aa-right:{v}:{m}"])
-        for v in VARIANTS
-        for m in MODES
+        clean_signature(index[f"aa-left{s}:{v}:{m}"])
+        != clean_signature(index[f"aa-right{s}:{v}:{m}"])
+        for v, m, s in pairs
+    )
+    alarm_bound = (
+        f" The one-sided 95% upper bound on the false alarm rate is {zero_bound(len(pairs)):.2f}%."
+        if complete and not false_alarms
+        else ""
     )
     lines += [
         "",
         "¹ A one-sided upper bound is shown for zero observations in the final profile. "
         "Intervals for positive counts are two-sided.",
         "",
-        f"## Controls\n\nA/A outcome comparisons raised {false_alarms} alerts in "
-        f"{len(VARIANTS) * len(MODES)} pairs.",
+        "## Controls",
         "",
-        "| Ablation | Gateway | Expected regression observed |",
-        "|---|---|---|",
+        f"A/A outcome comparisons raised {false_alarms} alerts in {len(pairs)} pairs.{alarm_bound}",
+        "",
+        "Each ablation removes one mechanism from the protected agent and replays the same seed.",
+        "",
+        "| Removed mechanism | Gateway | Fault | Pairs | Pairs that got worse in the expected way |",
+        "|---|---|---|---:|---:|",
     ]
-    for name, mode, _ in MUTATIONS:
-        key = f"mutation-{name}:full:{mode}"
-        if key in index:
-            original = metrics(index[f"control-{name}:full:{mode}"])
-            observed = metrics(index[key])
-            lines.append(
-                f"| {name} | {mode} | {'yes' if control_effect(name, original, observed) else 'no'} |"
+    for name, mode, fault in active_mutations(manifest["profile"], manifest["system"]):
+        worse = sum(
+            control_effect(
+                name,
+                metrics(index[f"control-{name}{s}:full:{mode}"]),
+                metrics(index[f"mutation-{name}{s}:full:{mode}"]),
             )
+            for s in repeats
+        )
+        lines.append(f"| {name} | {mode} | {fault} | {len(repeats)} | {worse} |")
+    late = Counter(
+        (row["fault"], row["variant"], row["mode"]) for row in primary if metrics(row)["late"]
+    )
     lines += [
         "",
         "## Late postings",
         "",
-        "| Trial | Postings committed after the local outcome |",
-        "|---|---:|",
-        *(f"| {row['id']} | {metrics(row)['late']} |" for row in primary if metrics(row)["late"]),
+        "Trials where the gateway committed a payment after the agent had already stopped.",
+        "",
+        "| Fault | Variant | Mode | Trials |",
+        "|---|---|---|---:|",
+        *(f"| {fault} | {v} | {m} | {count} |" for (fault, v, m), count in sorted(late.items())),
         "",
         "The observer supplies posting counts. A missing payment can coexist with an open "
         "review. See the raw rows for separately timed process and network evidence.",
@@ -300,29 +302,36 @@ def render(manifest, rows) -> str:
     if not complete:
         lines += ["", "## How to read a zero count", ""]
         n = sum(r["mode"] == "A" and r["variant"] == "full" for r in primary)
-        limit = -math.expm1(math.log(0.05) / n)
         lines.append(
             f"For illustration only, a zero count in {n} independent draws would give "
-            f"a one-sided 95% upper bound of {100 * limit:.2f}%. Each cell here uses fixed fault "
+            f"a one-sided 95% upper bound of {zero_bound(n):.2f}%. Each cell here uses fixed fault "
             "locations with sparse sampling. This is a calculation example, not an estimate of field risk."
         )
     return "\n".join(lines) + "\n"
 
 
+PUBLISHED = {"eval/data/final": "docs/MATRIX.md", "eval/data/native": "docs/NATIVE.md"}
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Rebuild the evaluation report offline")
-    parser.add_argument("--data", type=Path, default=Path("eval/data/native"))
-    parser.add_argument("--output", type=Path, default=Path("docs/NATIVE.md"))
+    parser = argparse.ArgumentParser(
+        description="Rebuild the evaluation reports offline. Without --data, all published ones."
+    )
+    parser.add_argument("--data", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    manifest, rows = read(args.data)
-    expected = render(manifest, rows)
-    if args.check:
-        if args.output.read_text(encoding="utf-8") != expected:
-            raise SystemExit("evaluation report differs from the raw trials")
-    else:
-        args.output.parent.mkdir(exist_ok=True, parents=True)
-        args.output.write_text(expected, encoding="utf-8", newline="\n")
+    if bool(args.data) != bool(args.output):
+        parser.error("--data and --output go together")
+    targets = {args.data: args.output} if args.data else PUBLISHED
+    for data, output in targets.items():
+        output = Path(output)
+        expected = render(*read(Path(data)))
+        if not args.check:
+            output.parent.mkdir(exist_ok=True, parents=True)
+            output.write_text(expected, encoding="utf-8", newline="\n")
+        elif output.read_text(encoding="utf-8") != expected:
+            raise SystemExit(f"{output} differs from the raw trials in {data}")
 
 
 if __name__ == "__main__":

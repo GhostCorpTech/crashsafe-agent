@@ -1,31 +1,45 @@
-# How much manual work buys protection from a second refund?
+# The refund that went out twice
 
-**16 of 45 refund requests required review** with the protected agent. Ten of those customers already had a refund in the simulated ledger. Six had none. An operator who pays every open case again would risk sending money twice.
+*A study case on simulated money. No client data and no real payments.*
 
-A damaged order qualifies for a ₽2,400 refund. The gateway commits the payment. Its response is lost. The operator sees an unfinished task, while the customer already has the money. Our [recorded comparison](images/comparison.png) shows what happens after a restart.
+A customer reports a broken pair of headphones. The AI agent reads the claim, checks the order and approves ₽2,400. The payment gateway sends the money. At that second the server restarts and the confirmation is lost.
 
-## We checked the ledger
+The agent comes back, sees an unfinished claim and pays again. Nobody notices: its own journal shows one refund.
 
-We used synthetic orders and simulated money. We ran each strategy with the same decision, gateway capabilities and fault location. The observer counted independent gateway receipts after late traffic drained.
+## What we built
+
+An agent that knows the difference between "did not happen" and "I do not know". If it is unsure, it checks with the gateway. If it cannot check, it holds the amount and calls a person with the full history of the claim.
+
+Then we broke it on purpose at the worst possible moments, next to two simpler versions of the same agent.
+
+<!-- headline:begin -->
+
+**3,000 injected failures, 0 double refunds** (95% upper bound 0.10%). Under the same failures an agent with ordinary checkpoints paid twice 926 times, a naive one 2,250 times. The price is manual work: 1,056 of our 3,000 claims went to a person, and in 280 of them the money had not left.
+
+<!-- headline:end -->
 
 <!-- results:begin -->
 
-| Strategy | Trials | Duplicate cases | No posting | Reviews | Confirmed |
-|---|---:|---:|---:|---:|---:|
-| Naive | 45 | 30 | 0 | 0 | 15 |
-| Checkpoints | 45 | 13 | 0 | 0 | 32 |
-| Protected | 45 | 0 | 6 | 16 | 29 |
+| What the gateway offers | Failures per agent | Naive: paid twice | Checkpoints: paid twice | Protected: paid twice | Protected: sent to a person | of those, unpaid |
+|---|---:|---:|---:|---:|---:|---:|
+| A · idempotency key | 1,000 | 750 | 0 | 0 (≤ 0.30%) | 0 | 0 |
+| B · delayed search | 1,000 | 750 | 237 | 0 (≤ 0.30%) | 226 | 140 |
+| C · neither | 1,000 | 750 | 689 | 0 (≤ 0.30%) | 830 | 140 |
+
+In 2 checkpoint trials the failure was not injected as planned. They stay in the totals and are not counted as double refunds.
 
 <!-- results:end -->
 
-Posts and reviews overlap. In the protected variant all six empty ledgers remained visible to an operator. The service kept the claimed amount reserved, so another automatic payment could not quietly consume it. Each strategy handled a fixed set of deliberately difficult cases.
+## What this means for a business
 
-## What changes in operations
+**Ask your payment provider one question first:** does it accept an idempotency key? With one, no claim in our test needed a person. Without one, ask whether a payment can be looked up: a search settled most unclear cases, even with a delay. With neither, every lost answer becomes manual work or a double payment.
 
-- A provider that remembers an operation key can return the original receipt. In this experiment every protected claim with that contract reached confirmation.
-- Delayed search reduced automatic recovery. Four of the fifteen protected claims with that contract went to review. A search miss can mean the first payment has yet to become visible.
-- Without either capability, twelve of the fifteen claims needed review. One delayed payment arrived after the worker had already stopped. The operator needs a fresh statement, amount, order and account before authorizing any compensating action.
+**A review queue is part of the system.** Some of the claims in it are already paid. An operator needs a fresh statement from the provider before paying, otherwise the double refund comes back by hand.
 
-The review queue is a real cost. Staffing it requires the merchant's incident rate, reconciliation time and provider reporting lag. This lab measures the shape of the problem. It cannot supply those business inputs. We tested a small, deliberately selected Windows sample. The larger Linux study is pending.
+**The model is the small part.** It reads the claim and proposes an amount. Whether the money may go, how much and how many times is decided by ordinary code that can be tested.
 
-[Reproduce the example](../README.md#reproduce-the-double-refund) · [Read the evidence](NATIVE.md) · [Русский](CASE_STUDY.ru.md)
+## What we cannot tell you from this
+
+How often it happens in your shop. We placed failures where they hurt most. To estimate the savings you need your own rate of lost answers, the time one check takes and the average refund.
+
+[Try it yourself](../README.md#break-it-yourself) · [Method](EVALUATION.md) · [tech@ghostcorp.online](mailto:tech@ghostcorp.online) · [Русский](CASE_STUDY.ru.md)

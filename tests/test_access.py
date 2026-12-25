@@ -52,7 +52,7 @@ def test_live_calls_require_a_verified_billing_envelope(monkeypatch):
     monkeypatch.delenv("PROVIDER_CAP_VERIFIED", raising=False)
     assert not live_cap()
     monkeypatch.setenv("PROVIDER_CAP_VERIFIED", "true")
-    assert live_cap() == 194
+    assert live_cap() == 350
     monkeypatch.setenv("DEMO_DAILY_BUDGET_USD", "invalid")
     assert live_cap() == 0
     assert quote(19, 5) == 3

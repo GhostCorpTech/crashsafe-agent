@@ -1,5 +1,15 @@
-# 005 · Freeze the decision and reserve cost before I/O
+# 005 · Ask the model once
 
-Accepted. Repeating inference after a fault can change both the amount and the cost. The API stores a validated decision and a plan version. A comparison reuses the saved output and starts with its own ledger. A live call reserves the declared upper cost and key quota before it leaves the API. Uncertain usage keeps the reservation.
+**Problem.** Repeating the model call after a crash costs money and can return a different amount for the same claim.
 
-The [comparison test](../../tests/test_demo.py) checks shared decision identity and independent receipts. The [access tests](../../tests/test_access.py) race multiple reservations. The [pilot](../PILOT.md) records format failures and unknown receipts, which keep the estimated total open. A new approved evaluation uses a separate directory.
+| Option | Why not, or why |
+|---|---|
+| Ask again on restart | The approval and the journal may refer to different answers. |
+| Cache by prompt | Two customers with the same text would share a decision. |
+| **Store the validated answer with the claim** | One call, one amount, one approval. |
+
+**Decision.** The answer is validated against a fixed vocabulary and the order balance, then stored. Budget and quota are reserved before the call. If the usage receipt is lost, the reservation stays, because we cannot prove that the call was free.
+
+**A guard the model does not control.** In the first pilot the model approved a claim without an order number. Code now turns such an approval into a request for details. The saved answer is a [regression test](../../tests/test_access.py).
+
+**Evidence.** Races on the budget and cancellation by a closed tab are covered in [`test_access.py`](../../tests/test_access.py) and [`test_live_decision.py`](../../tests/test_live_decision.py).

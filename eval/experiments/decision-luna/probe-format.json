@@ -1,0 +1,20 @@
+{
+  "case": "probe-format",
+  "decision": {
+    "amount_minor": 30000,
+    "decision": "approve",
+    "missing_fields": [],
+    "reason_code": "eligible"
+  },
+  "http_code": 200,
+  "ms": 37541,
+  "reported_model_matches": true,
+  "request_hash": "cefbc7ac45ed0fb9ab5338f34cc5ce929d0fca68927530cf3421dcd75b1561fc",
+  "requested_at": "2026-12-25T07:12:25.831660+00:00",
+  "status": "completed",
+  "usage": [
+    267,
+    50,
+    0
+  ]
+}

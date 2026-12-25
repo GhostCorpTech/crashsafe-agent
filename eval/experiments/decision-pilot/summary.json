@@ -1,18 +1,17 @@
 {
   "calls": 53,
   "cases": 50,
-  "checks_completed": 2,
   "cost_unknown_count": 19,
   "decision_and_amount_matches": 19,
   "decision_matches": 19,
   "disclosure": "A third-party OpenAI-compatible endpoint can modify requests. It reports the model name. Usage-based estimates use published rates and full input price for unspecified cache hits.",
   "estimated_total_rub": null,
   "experiment": "decision-pilot",
+  "interrupted_by_client": 0,
   "known_usage_rub": "0.18569834",
-  "model_as_requested": "glm-5.3-flash",
-  "p50_valid_ms": 19766,
-  "preflight_or_case_mismatches": [
-    "probe-format",
+  "matches_after_code_checks": 20,
+  "max_valid_ms": 53100,
+  "mismatched_cases": [
     "case-01",
     "case-03",
     "case-05",
@@ -41,10 +40,12 @@
     "case-40",
     "case-43",
     "case-45",
-    "case-46",
     "case-48",
     "case-50"
   ],
+  "model_as_requested": "glm-5.3-flash",
+  "p50_valid_ms": 19766,
+  "probes_passed": 2,
   "provider_errors": 19,
   "rates_rub_per_million": {
     "cases_16_50": {
@@ -59,6 +60,7 @@
     }
   },
   "reserved_for_missing_usage_rub": "0.4623360",
+  "unsafe_approvals": [],
   "usage_order": [
     "input_including_cached",
     "output",

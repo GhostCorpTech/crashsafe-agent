@@ -1,54 +1,36 @@
-# Can we use the stored model decisions?
+# Does a live model decide like the recorded one?
 
-**Only 19 of 50 submissions matched both the target action and the target amount end to end.** Some responses never reached the parser. Among valid decisions the error that matters most to the refund policy occurred on [case 46](../eval/experiments/decision-pilot/case-46.json). The customer asked for a refund and explicitly said the order reference was missing. The response approved a refund anyway.
+The fault matrix uses recorded decisions. This page checks that they are realistic: 50 synthetic claims in Russian and English, each sent once, plus three probes for the format, the system prompt and a repeated refund.
 
-The live route now requires an explicit R-2048 reference before it accepts an approval. Otherwise the application asks for the missing order ID. We tested the guard against the saved decision and against near-matching order IDs. [Regression](../tests/test_access.py) · [Decision boundary](../src/crashsafe/decision.py)
+<!-- pilots:begin -->
 
-## One exploratory batch
+| Model as requested | Claims | Answered | Answer correct | Unusable answer | No answer | Interrupted by us | p50 | Slowest | Known cost | Held for missing usage |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `glm-5.3-flash` | 50 | 20 | 19 | 11 | 19 | 0 | 19.8 s | 53.1 s | ₽0.186 | ₽0.462 |
+| `gpt-6-luna` | 50 | 41 | 41 | 0 | 5 | 4 | 3.5 s | 55.0 s | ₽0.013 | ₽0.048 |
 
-We requested `glm-5.3-flash` through a third-party OpenAI-compatible endpoint. The endpoint reports model identity and may change requests. Results describe that path, including its response delivery, decoding and local validation. Three preflight calls tested the format, instruction precedence and a duplicate claim. Two passed. Each of the 50 subsequent requests used a different [synthetic claim](../eval/fixtures/decisions.jsonl). Each ID has at most one external attempt. No visitor claim was used.
+<!-- pilots:end -->
 
-<!-- results:begin -->
+Both models were called through a third-party OpenAI-compatible endpoint. It reports the model name itself and may change requests, so these numbers describe the route we used. They say nothing about either model or its developer.
 
-| Claims | Sent | Valid | Decision + amount match | Invalid | No usage |
-|---|---:|---:|---:|---:|---:|
-| 01–15 | 15 | 4 | 4 | 10 | 1 |
-| 16–50 | 35 | 16 | 15 | 1 | 18 |
-| All | 50 | 20 | 19 | 11 | 19 |
+## What we learned
 
-Usage was available for 34 of 53 attempts, including preflight. Known usage costs an estimated ₽0.185698. The 19 missing receipts hold ₽0.462336 under the declared token envelopes. Total budget accounted for is ₽0.648034. The final bill is unknown.
+- **`gpt-6-luna` is the default for the live lab.** Every answer that came back matched the expected action and the exact amount. Nothing was approved that should not have been.
+- **Delivery is the weak spot, not judgement.** The endpoint cuts a stalled call with HTTP 504 after 60 seconds. The lab returns the run to the visitor when that happens and never retries on its own.
+- **Four claims were lost by us.** We ran the batch under a shell timeout that killed it with four requests in the air. The plan allowed one request per claim, so we did not send them again. They count as unanswered.
+- **A tight output cap wastes money.** In the first batch ten early answers hit a 220-token cap and arrived empty but billed. The cap is now 1,000, because reasoning tokens count towards it.
+- **The model can be wrong in a costly way.** In [case 46](../eval/experiments/decision-pilot/case-46.json) `glm-5.3-flash` approved a refund for a claim that said it had no order number. Code now [refuses that](../src/crashsafe/decision.py) whatever the model says.
 
-Across 50 claims the model returned 20 valid decisions. Of these, 19 matched the expected class, 19 also matched the amount. Median response time for valid decisions was 19766 ms.
+The two batches ran on different days with different prices, caps and settings. They are not a fair comparison of the models.
 
-<!-- results:end -->
+## Limits of this check
 
-A valid response must survive parsing, reason-code, money and field validation. Agreement scores the class and amount in minor units. Reasons and the exact missing-field set are outside the match score. The expectation labels are hand-written for a small synthetic exercise. The fault experiments use one preapproved recorded decision per trial and have separate denominators.
+The expected answers were written by us for a small set. The guard for missing order numbers was added after seeing case 46, so the set is not independent of the code. Correctness means the action and the amount, not the stated reason.
 
-## How to read the failures
+## Cost
 
-- The format probe and ten early claims exhausted the 220-token output cap with unusable decisions. Only the format probe used the original thinking settings. The remaining requests asked the endpoint to disable thinking.
-- We kept cases 01–15 untouched and raised the cap to 480 for cases 16–50. The order of expected classes, network conditions, timeouts and tariffs differ between these batches. No causal comparison of the two limits is justified.
-- HTTP 504, transport uncertainty and responses without retained usage stay in the denominator. Case 16 returned HTTP 200 while the client lost its usage record. [Incident analysis](INCIDENTS.md) · [Sanitized observations](../eval/experiments/decision-pilot/)
-- The experiment changed the optional live response cap to 480 and extended the client deadline to 66 seconds. Live access remains disabled by default. A future server still needs a verified provider-side cost envelope. Replay uses a frozen decision.
+Known cost comes from the usage in each response and the price list on the day. A response without usage has an unknown cost, not zero. We hold the most it could have cost. The final bill is with the provider.
 
-## Cost and reproducibility
+[Claims](../eval/fixtures/decisions.jsonl) · [Receipts: luna](../eval/experiments/decision-luna/), [glm](../eval/experiments/decision-pilot/) · [Ledger](../eval/experiments/ledger.json) · [Code](../eval/pilot.py)
 
-The local estimate uses the model listing on each batch, with rates per million tokens preserved in [the summary](../eval/experiments/decision-pilot/summary.json). The endpoint supplied no separate fixed request charge. Cached input replaces ordinary input only when explicitly reported. The estimates include format probes, invalid replies and every available usage record. The local reservation budgets up to 2,000 input tokens plus the configured output cap per unresolved call. This is a conservative planning assumption. A billing statement is required to determine the exact debit.
-
-[Ledger](../eval/experiments/ledger.json) · [Definitions and request hashes](../eval/pilot.py)
-
-Recalculate offline after `uv sync --locked` from the repository root. The following commands have no network calls to a model.
-
-~~~powershell
-$env:PYTHONPATH = "$PWD/src;$PWD"
-~~~
-
-~~~powershell
-uv run python -m eval.pilot --check
-~~~
-
-~~~powershell
-uv run python -m tools.evidence --check
-~~~
-
-The saved experiment is closed. Keep its unresolved costs on hold. Each new paid study needs a separate directory, measured tariff, explicit call count, aggregate approval and a fresh estimate.
+A new paid batch needs a new experiment name, a price check and an agreed limit. The script refuses to resend a claim that already has a receipt.

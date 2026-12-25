@@ -1,56 +1,76 @@
-# What the next worker knows
+# Architecture
 
-A refund can be committed while its owner is still waiting for a response. Killing the worker at that instant leaves different truths in two databases. The API exposes both timelines. Recovery has access only to the workflow journal and the public contract of the selected simulated gateway.
+Two databases can disagree about one refund. The agent's journal knows what we intended. The gateway's ledger knows what happened. Everything here exists to close that gap without paying twice.
 
-~~~mermaid
+```mermaid
 flowchart LR
-  Browser -->|JSON and SSE| API
-  API -->|plans, commands, session| J[(Agent Postgres)]
-  API -->|opt-in decision| M[Compatible endpoint]
-  Runner -->|lease and generation| J
-  Runner -->|own child handle| Worker
-  Worker -->|intent and receipt| J
+  Browser -->|JSON, SSE| API
+  API --> J[(Agent PostgreSQL)]
+  API -->|only on the visitor's click| M[Model endpoint]
+  Supervisor -->|spawns, kills, freezes| Worker
+  Supervisor --> J
+  Worker -->|lease, intent, receipt| J
   Worker --> Proxy[Fault proxy]
   Proxy --> Gateway
-  Gateway --> G[(Gateway Postgres)]
+  Gateway --> G[(Gateway PostgreSQL)]
   API --> Observer
-  Observer -->|read only| G
-~~~
+  Observer -->|SELECT only| G
+```
 
-Both the [local](../docker-compose.yml) and [server](../docker-compose.demo.yml) stacks use independent clusters. The coordinator can provision an isolated world, arm a barrier or close the world. The [worker environment](../src/crashsafe/children.py) carries a journal connection, fault transport and barrier settings. It excludes the ledger DSN, observer credential and provider key. Linux process ownership gives the supervisor a concrete child handle to stop. The browser supplies a run ID. It cannot supply an OS PID or a destination URL.
-
-## From claim to approved effect
-
-The live path reserves money and a call slot in a transaction. The model sees synthetic order context and untrusted claim data. The saved decision uses a strict vocabulary, integer minor units and a server-owned order. Amounts above the approval threshold wait for a human. A changed amount creates another plan version and invalidates the old approval. Recorded examples and comparisons bypass the provider. The comparison copies a decision, starts a new world and requires fresh approval.
-
-A committed decision survives a restart. An interrupted provider request can have unknown usage. The reservation survives and a background restart cannot purchase another decision. Model calls are outside the failure matrix. See [the receipts](PILOT.md).
-
-## The hard boundary
-
-1. Claim a due run using a renewable lease and increment its fencing counter. Validate session, approval version and balance while the row is locked.
-2. Persist an immutable intent, logical identity and money reservation. Journal permission to send before making a network request. A crash here can leave an empty gateway ledger.
-3. Release the database transaction. Execute one HTTP attempt through a real TCP proxy. The controller can hold a worker before send or after it receives a receipt. The proxy can drop the response after the gateway commits.
-4. Lock the run again. Check the current generation, validate the receipt and update state. A stale completion cannot publish success. A worker that finds an admitted attempt without its result treats it as uncertain.
-5. The gateway contract determines the next action. Verified payment unlocks the CRM update and then the simulated email. A review keeps the remaining work on hold.
-
-| System | Recovery contract | Limit |
+| Process | Job | Does not have |
 |---|---|---|
-| A | A stable effect ID and frozen body identify one logical payment. A unique index and payload comparison preserve the first receipt. | Key reuse with changed fields fails. The simulated world must retain the key through the last possible delivery. |
-| B | Search by merchant reference with increasing intervals. Verify the matched payload. Stop after the configured window. | A negative result can hide delayed visibility or a request still in flight. One admitted send can leave money unposted. |
-| C | Escalate after an ambiguous attempt. | A human needs independent evidence before releasing the reserve. |
-| CRM | Stable resource identity and payload-checked PUT. | A conflicting update requires investigation. |
-| Email | Avoid another send once acceptance becomes ambiguous. | Mail can be missing. The evidence covers simulator acceptance only. |
+| [API](../src/crashsafe/api.py) | Sessions, approvals, model call, event stream | Access to the gateway or to processes |
+| [Supervisor](../src/crashsafe/runner.py) | One child process per claim, failures, session cleanup | The model key |
+| [Worker](../src/crashsafe/worker.py) | Runs one claim and exits | The observer, the ledger, the model key |
+| [Fault proxy](../services/fault_proxy/server.py) | Drops, delays or breaks real TCP connections | Databases |
+| [Gateway and observer](../services/gateway/app.py) | Payments, CRM, email; independent count | The agent's journal |
 
-A lease protects local writes. A frozen worker can wake after the final check and still deliver a request. F11 and F12 exercise both sides of this boundary. In B and C the protected variant withholds another send. Triaging a delayed payment always requires checking the ledger again. Session cleanup closes the gateway world for writes before deletion.
+## A claim from start to end
 
-## Decisions and boundaries
+1. **Decision.** The model, or a recorded answer, proposes an action and an amount. Code checks the vocabulary, the order balance and, for live text, the order number. The answer is stored once.
+2. **Approval.** Above ₽2,000 a person confirms the exact amount. An edit creates a new plan version and revokes the old approval.
+3. **Claim.** A worker takes a three-second lease, renews it in the background and raises the fencing token.
+4. **Intent.** Under a row lock the worker saves the frozen payload, reserves the amount and commits `sent`.
+5. **Send.** One HTTP request, no transaction open, no automatic retry.
+6. **Result.** Under the lock again: still the owner? Does every field of the receipt match? Then `confirmed`.
+7. **Follow-up.** CRM and email run only after a confirmed refund, by the same rules.
 
-- [001 · Durable workflow](adr/001-journal.md)
-- [002 · Search and review](adr/002-search.md)
-- [003 · Fencing](adr/003-fencing.md)
-- [004 · Receipt witness](adr/004-observer.md)
-- [005 · Saved model output](adr/005-decision.md)
+## States of an external action
 
-The local simulator, API and process controller share a trust boundary. The decision provider, access key, observer and child process have different roles. Database privileges restrict the Compose observer. The harness owns both clusters for measurement and restart. Privileged operators and a malicious host are outside the isolation model.
+```mermaid
+stateDiagram-v2
+  [*] --> planned
+  planned --> sent: permission committed
+  sent --> confirmed: matching receipt
+  sent --> failed: refused on the first attempt
+  sent --> unknown: no answer, or a new owner
+  unknown --> reconciled: replay or search succeeded
+  unknown --> needs_human: contract cannot tell, or window over
+```
 
-[SQL migrations](../db/) · [Recovery policy](../src/crashsafe/recovery.py) · [Verification protocol](EVALUATION.md) · [Operational limits](DEPLOY.md)
+Approval lives on the plan, not on the action, because CRM and email inherit it.
+
+## What each contract allows
+
+| System | After an unclear send | What is left |
+|---|---|---|
+| Gateway A | Same key, same payload | The key must live longer than the slowest retry. Changed fields are refused. |
+| Gateway B | Search by our reference, check all fields, stop after five seconds | "Not found" may be a delay. The payment can appear later. |
+| Gateway C | Stop, keep the reserve, call a person | The person needs evidence from outside the system. |
+| CRM | `PUT` to a fixed ID | Safe to repeat. A conflicting record goes to a person. |
+| Email | Do not repeat | The letter may be missing. Accepted does not mean delivered. |
+
+## A worker that wakes up late
+
+Fencing protects our database. It cannot protect the gateway, which never sees the token.
+
+- **A:** the late request carries the same key and returns the first receipt.
+- **B and C:** the replacement sees `sent` and does not send. If the sleeper then delivers its request, that is the first payment, not the second. It may arrive after the claim went to review.
+
+## Trust
+
+The model's text and the visitor's text are data. Neither can choose a recipient, an address, a tool or a process. The browser knows run IDs only, never process IDs. Each session has its own runs, its own ledger and its own workers.
+
+The operator of the host, the databases and the supervisor trust each other. Protection from a malicious administrator is out of scope.
+
+[Decision records](adr/) · [Method](EVALUATION.md) · [Deployment](DEPLOY.md)
