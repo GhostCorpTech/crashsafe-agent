@@ -2,7 +2,7 @@
 
 Windows · PostgreSQL 18.4 · 135 primary trials · 28 controls · 0 paid calls
 
-Descriptive counts on this host. The final Linux protocol uses a larger sample.
+Descriptive counts on this host. The Linux matrix in MATRIX.md uses a larger sample.
 
 | Variant | Mode | N | Bad | Duplicates | No payment | Wrong fields | Reviews | Unresolved | p50 / p95 ms, confirmed | 95% bound for bad |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -174,9 +174,11 @@ Each ablation removes one mechanism from the protected agent and replays the sam
 
 ## Late postings
 
-| Trial | Postings committed after the local outcome |
-|---|---:|
-| F09-000:full:C | 1 |
+Trials where the gateway committed a payment after the agent had already stopped.
+
+| Fault | Variant | Mode | Trials |
+|---|---|---|---:|
+| F09 | full | C | 1 |
 
 The observer supplies posting counts. A missing payment can coexist with an open review. See the raw rows for separately timed process and network evidence.
 

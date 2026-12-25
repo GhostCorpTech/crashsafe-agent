@@ -1,0 +1,12 @@
+{
+  "profile": "final",
+  "planned": 10120,
+  "seed": 54127,
+  "jobs": 8,
+  "system": "Linux",
+  "python": "3.12.16",
+  "agent_postgres": "18.7 (Debian 18.7-1.pgdg12+5)",
+  "gateway_postgres": "18.7 (Debian 18.7-1.pgdg12+5)",
+  "paid_calls": 0,
+  "source_digest": "9492bbbeea14772d95c537d9aee4911bb4667fd12e592d750452b434bbb41bc3"
+}
