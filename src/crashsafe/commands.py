@@ -46,7 +46,8 @@ def apply(conn: Connection, run: dict, action: str, payload) -> None:
             "UPDATE runs SET fence=fence+1, lease_until=NULL, owner_slot=NULL WHERE id=%s",
             (run["id"],),
         )
-        if run["reserved_minor"] > 0:
+        if run["refund_posts"]:
+            # Only the full variant reserves funds. Any admitted send may have moved money.
             event(conn, run["id"], "review", step="refund", reason="cancelled_after_admission")
             transition(conn, run["id"], "needs_human", "cancelled_after_admission")
         else:

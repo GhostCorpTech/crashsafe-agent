@@ -40,6 +40,7 @@ class Slot:
     stopped: subprocess.Popen | None = None
     resumed: bool = False
     resume_by: float = 0
+    struck: tuple[str, int, str] | None = None
     stack: ExitStack = field(default_factory=ExitStack)
 
     def running(self):
@@ -190,7 +191,15 @@ class Runner:
             BARRIER_TOKEN=self.controller.token,
         )
 
+    def strike(self, run_id, slot, kind, mechanism):
+        # Remember the signal before journaling it. The next tick can then repair the
+        # journal after a storage error instead of aiming at the replacement worker.
+        slot.struck = (kind, slot.fence, mechanism)
+        self.mark(run_id, kind, "applied", slot.fence, mechanism=mechanism)
+
     def process_fault(self, row, slot):
+        if slot.struck:
+            return
         target = "before_send" if row["kind"] == "freeze" else "after_receipt"
         gate = slot.gates.get(target)
         if row["fault_state"] == "queued" and not row["fence"]:
@@ -210,19 +219,23 @@ class Runner:
         if row["kind"] == "kill":
             stop_process(slot.process)
             mechanism = "SIGKILL" if os.name == "posix" else "TerminateProcess"
-            self.mark(row["id"], "kill", "applied", slot.fence, mechanism=mechanism)
             slot.stack.close()
+            self.strike(row["id"], slot, "kill", mechanism)
         else:
             freeze_process(slot.process)
             slot.stopped, slot.process = slot.process, None
             slot.resume_by = time.monotonic() + 12
             mechanism = "SIGSTOP" if os.name == "posix" else "Windows suspend"
-            self.mark(row["id"], "freeze", "applied", slot.fence, mechanism=mechanism)
+            self.strike(row["id"], slot, "freeze", mechanism)
 
     def schedule(self, row):
         rid = row["id"]
         kind = row["kind"]
         slot = self.slots.get(rid)
+        if slot and slot.struck and row["fault_state"] != "applied":
+            struck, fence, mechanism = slot.struck
+            self.mark(rid, struck, "applied", fence, mechanism=mechanism)
+            return
         if kind == "drop_after" and row["fault_state"] in ("queued", "armed"):
             url = f"/control/worlds/{rid}"
             if row["fault_state"] == "queued":
@@ -291,8 +304,11 @@ class Runner:
         for row in jobs:
             try:
                 self.schedule(row)
-            except (httpx.HTTPError, ProcessLookupError):
-                logger.warning("world_or_worker_unavailable")
+            except (psycopg.Error, PoolTimeout):
+                raise
+            except Exception as exc:
+                # One visitor's broken worker must not stop the supervisor for everyone else.
+                logger.warning("run_skipped run=%s error=%s", row["id"], type(exc).__name__)
 
     def serve(self):
         with self.controller.serve():
