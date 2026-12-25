@@ -1,92 +1,131 @@
-# Operation and deployment
+# Deployment
 
-**Public demo status: pending.** The server has no assigned application port or daily dollar budget. No public endpoint, access key, TLS configuration or production billing claim has been issued. The optional live mode defaults to disabled. The owner deferred both settings. The local browser lab can use recorded decisions now.
+The public lab is not open yet. This is the runbook for it. The local lab needs only the [quick start](../README.md#break-it-yourself).
 
-## Local Docker
+## What you need
 
-From the repository root, run `python tools/env.py` and then `docker compose up --wait --build`. The environment helper uses exclusive creation, leaves an existing file in place and prints no passwords. Compose starts the simulation at [127.0.0.1:8080](http://127.0.0.1:8080). Check `GET /api/v1/health`. Local API and test database bindings are loopback-only. Stop with `docker compose down`. Named database volumes retain state and their original credentials. Keep the matching environment file.
+- Linux with Docker Compose v2. The containers are limited to about 6 CPU and 3.7 GB of memory together; plan 4 vCPU, 4 GB of free memory and 8 GB of disk.
+- A free loopback port. There is no default on purpose: `DEMO_PORT` must be set.
+- An outer nginx with TLS. Only the web container publishes a port, and only on `127.0.0.1`.
 
-## Native lab
+## First start
 
-Python 3.12, uv, Node 24, npm and PostgreSQL 18 server binaries are sufficient. Run as an ordinary user. The optional launcher creates two disposable clusters on loopback with local trust. Use only a single-user development host for that profile. Each invocation gets its own directory in `.runtime/stand`. Ctrl+C stops the workers and clusters. A terminated process can leave cluster files behind.
+```sh
+git clone https://github.com/GhostCorpTech/crashsafe-agent.git
+```
 
-~~~powershell
-uv sync --locked
-~~~
+```sh
+cd crashsafe-agent && python3 tools/env.py
+```
 
-~~~powershell
-npm ci --prefix web
-~~~
+This creates `.env` with random passwords, readable by the owner only. Fill in the settings below, then:
 
-~~~powershell
-npm run build --prefix web
-~~~
+```sh
+docker compose -f docker-compose.demo.yml up --build --wait
+```
 
-~~~powershell
-$env:PYTHONPATH = "$PWD/src;$PWD"
-~~~
+```sh
+curl -fsS "http://127.0.0.1:$(grep ^DEMO_PORT= .env | cut -d= -f2)/api/v1/health"
+```
 
-~~~powershell
-uv run python -m tools.local --pg-bin "C:/Program Files/PostgreSQL/18/bin"
-~~~
+The lab now works with recorded claims and cannot spend anything.
 
-Choose a free local port with `--port`. On Linux export `PYTHONPATH="$PWD/src:$PWD"`. The [Linux evaluation](EVALUATION.md) runs its own isolated processes. Browser images come from `node web/tools/capture.cjs` after installing Chromium with Playwright in `web`. Use `DEMO_URL` to target the local server. Run `uv run --with pillow python -m tools.walkthrough` to package the captured states.
+## Live claims
 
-## Server checklist for the owner
+| Variable | Meaning |
+|---|---|
+| `DEMO_LIVE_ENABLED` | `true` turns the model on |
+| `DEMO_MODEL` | `gpt-6-luna` by default |
+| `LLM_BASE_URL`, `LLM_API_KEY` | OpenAI-compatible HTTPS endpoint, up to and including `/v1` |
+| `INPUT_USD_PER_MILLION`, `OUTPUT_USD_PER_MILLION` | Current prices in dollars. Convert first if the provider bills in another currency |
+| `MAX_BILLED_INPUT_TOKENS` | Worst case per call, including tokens the provider adds. We use `4000`; the pilot saw at most 377 |
+| `DEMO_DAILY_BUDGET_USD` | Hard ceiling per UTC day. Empty means no live calls |
+| `PROVIDER_CAP_VERIFIED` | Set to `true` after you set a spending limit on the provider's side |
 
-- Use the independent [server stack](../docker-compose.demo.yml). The owner supplies `DEMO_PORT` when a port has been allocated. `docker compose -f docker-compose.demo.yml config -q` rejects a missing port. Use the same file for build, start, key administration and stop. Only web publishes `127.0.0.1:${DEMO_PORT}` on the host. Size and tune the shared host before opening ingress.
-- Initial capacity target for a private rehearsal is 4 vCPU, 4 GiB RAM and 8 GiB free disk for images and two data volumes. These are planning allowances. Verify with `docker stats --no-stream`, disk growth and the actual queue before raising concurrency. Container limits, log rotation and named volumes are in Compose. Avoid concurrent evaluation on the demo host.
-- Keep the host environment private. Run `python tools/env.py` before first start. The schema job runs ordered SQL migrations against healthy clusters. Check migration exit, then check API health, open one recorded run and verify the observer ledger. After a restore verify both journals, matching world IDs, totals and access-key expiry before reopening admission.
-- Guest sessions use examples. A session expires after 15 minutes. A heartbeat renews a shorter presence window. The supervisor closes expired worlds, terminates owned children and removes simulation rows. The daily accounting journal retains diagnostic IDs, aggregate usage and cost reservations. Keep provider text, authorization headers and URL fragments out of logs. Turn off request-body and header capture in the external WAF.
-- Leave live calls disabled until the input billing ceiling, all output charges, model availability and daily spending cap are verified. The recorded pilot is a separate operator-approved experiment. Its key and receipts do not configure the server.
+Any missing or invalid value keeps live claims off. Before each call the API reserves the worst-case price under a lock, so parallel visitors cannot exceed the ceiling. A provider error returns the run to the visitor. An answer without usage keeps the reservation until the end of the day.
 
-### Live mode
+Visitors' text goes to the model provider. The form says so and asks for consent. We store the decision, token counts and a diagnostic ID, not the text. Turn off request body logging in the outer proxy and WAF as well.
 
-With the server still private, set `DEMO_LIVE_ENABLED=true`, `DEMO_MODEL`, `LLM_BASE_URL` (HTTPS API root) and `LLM_API_KEY` only for the API. Supply a verified `MAX_BILLED_INPUT_TOKENS`, `INPUT_USD_PER_MILLION`, `OUTPUT_USD_PER_MILLION`, `DEMO_DAILY_BUDGET_USD` and `PROVIDER_CAP_VERIFIED=true`. These settings assume the two rates cover the entire bill. Provider-side limits must cover hidden tokens and exceptional usage. Account for currency conversion before choosing USD rates. The key-free path works when the model path is disabled.
+Apply changes with:
 
-The reservation rounds up in millionths of a dollar. The decision path requests up to 480 output tokens. A transaction checks the key, server-wide and key-specific run counts and the UTC daily monetary ceiling. `DEMO_MAX_SESSIONS` bounds active sessions. `DEMO_SERVER_RUNS` bounds server-wide daily starts. The key quota can be returned on provider failure while a missing usage receipt keeps the money reserved. Compare, replay and recovery reuse the decision. There is no model retry on a timeout. Visitors should use synthetic text because a live request crosses the provider boundary.
+```sh
+docker compose -f docker-compose.demo.yml up -d --wait
+```
 
-### Access
+## Access keys
 
-Run the CLI in a private terminal. Creation prints the secret once. Only its digest is stored. The default lifetime is 30 days. Put the issued value in the browser fragment `#/?key=<value>`. The client removes the fragment and exchanges it for session access. A queued visitor waits for a slot. The session endpoint limits repeated attempts.
-
-~~~sh
+```sh
 docker compose -f docker-compose.demo.yml exec api python -m crashsafe.access create-key --daily-limit 5
-~~~
+```
 
-~~~sh
+The key is printed once, as `#/?key=…`. Add it to the site address and send the link. Only its hash is stored. It works for 30 days.
+
+```sh
 docker compose -f docker-compose.demo.yml exec api python -m crashsafe.access list-keys
-~~~
+```
 
-~~~sh
-docker compose -f docker-compose.demo.yml exec api python -m crashsafe.access extend-key KEY_UUID --days 30
-~~~
+```sh
+docker compose -f docker-compose.demo.yml exec api python -m crashsafe.access extend-key KEY_ID --days 30
+```
 
-~~~sh
-docker compose -f docker-compose.demo.yml exec api python -m crashsafe.access revoke-key KEY_UUID
-~~~
+```sh
+docker compose -f docker-compose.demo.yml exec api python -m crashsafe.access revoke-key KEY_ID
+```
 
-### Outer nginx
+## Outer nginx
 
-The owner manages DNS, TLS, WAF and the outer proxy. Replace PORT_CHOSEN_BY_OWNER and verify the network path. Use real-IP processing only for the actual trusted private proxy address, with direct ingress from other clients filtered. Set request limits at the edge using the verified client address. The inner proxy overwrites forwarded addresses by default, so sessions behind the same reverse proxy can share a throttle bucket. Validate that behavior during staging.
-
-~~~nginx
+```nginx
 location / {
     client_max_body_size 8k;
-    proxy_pass http://127.0.0.1:PORT_CHOSEN_BY_OWNER;
+    proxy_pass http://127.0.0.1:DEMO_PORT;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header Connection "";
     proxy_set_header Authorization $http_authorization;
     proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;
     proxy_cache off;
     proxy_next_upstream off;
     proxy_read_timeout 90s;
 }
-~~~
+```
 
-Rehearse a disconnect, reconnect to the event stream and observe the last event ID. Confirm that a dropped payment reply yields two independent ledgers in the comparison. A 504 during decision generation requires inspecting usage by diagnostic ID before reconciling the hold. Roll back to the last verified image pair with compatible schemas and recorded mode enabled. Preserve the journal volumes.
+- `proxy_buffering off` keeps the event stream live.
+- `Authorization` carries the visitor's session. A WAF must not strip it.
+- `X-Forwarded-For` must be overwritten, not appended. The inner nginx trusts it from private addresses and limits requests per visitor by it. If a WAF sits in front, restore the client address in the outer nginx with `set_real_ip_from` for that WAF only.
 
-[Postgres image and storage layout](https://github.com/docker-library/docs/blob/master/postgres/README.md) · [Compose readiness](https://docs.docker.com/compose/how-tos/startup-order/) · [nginx streaming](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering)
+## Limits
+
+| Setting | Default |
+|---|---|
+| Session | 15 minutes, or 30 seconds after the tab closes |
+| Active sessions, `DEMO_MAX_SESSIONS` | 6, then a queue |
+| Live runs per day for the server, `DEMO_SERVER_RUNS` | 100 |
+| Session attempts from one address | 15 a minute |
+| Runs in a session | 20 |
+
+## Update, stop, restore
+
+```sh
+git pull && docker compose -f docker-compose.demo.yml up --build --wait
+```
+
+Migrations run before the services start. `down` keeps the data, `down -v` deletes it. The passwords live in the volumes too, so keep `.env` together with them.
+
+Sessions are disposable. The only data worth a backup are access keys and the call ledger in the agent database. After a restore, compare `access_keys` and `provider_calls` with the backup before opening the site.
+
+## Without Docker
+
+The local lab also runs on Python 3.12, uv, Node 24 and PostgreSQL 18 binaries. It creates two temporary clusters on loopback with password-free access, so use it on a personal machine only.
+
+```sh
+uv sync --locked && npm ci --prefix web && npm run build --prefix web
+```
+
+```sh
+PYTHONPATH=src:. uv run python -m tools.local --pg-bin /usr/lib/postgresql/18/bin
+```
+
+On Windows run `.\tools\start.ps1`.
+
+Screenshots are taken from the running lab with `node web/tools/capture.cjs` and packed with `uv run --with pillow python -m tools.walkthrough`.

@@ -1,5 +1,13 @@
-# 004 · Count postings at the gateway
+# 004 · Count payments at the gateway
 
-Accepted. A local success event misses the failure where the gateway processed the refund but the agent never received its receipt. A separate observer reads committed payments directly, including rows hidden from public search. The worker has no route to this interface. The API scopes observations to an owned run.
+**Problem.** An agent that paid twice usually believes it paid once. Its own journal cannot be the evidence.
 
-F09/C is the counterexample. Payment can arrive after local escalation. The evaluator waits for the proxy to drain, closes the world and reads the independent ledger. A failed observation invalidates measurement. See the [observer grants](../../db/gateway/002_observer.sql) and [late receipt](../NATIVE.md#late-postings).
+| Option | Why not, or why |
+|---|---|
+| Count from the agent's journal | Misses exactly the failures we are looking for. |
+| Use the gateway's public search | Shows payments with a delay and does not exist in A and C. |
+| **A separate read-only service over the gateway database** | Sees every committed payment, including ones the search still hides. |
+
+**Decision.** The gateway has its own PostgreSQL cluster. The observer reads it under a role with `SELECT` only. The worker has no address or token for it.
+
+**Evidence.** In F09 with gateway C the payment arrives after the agent has stopped. Only the observer sees it. The harness waits for the proxy to drain and closes the ledger before counting. See the [grants](../../db/gateway/002_observer.sql).

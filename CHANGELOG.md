@@ -2,8 +2,11 @@
 
 ## 1.0.0 · Unreleased
 
-- Added simulated refund, CRM and mail services, an independent payment ledger, and three gateway contracts.
-- Added a naive agent, a checkpoint baseline and a protected agent with immutable approvals, fencing, explicit ambiguity and bounded recovery.
-- Added a TCP fault proxy, owned worker controls, isolated PostgreSQL restart tests, raw receipts, paired controls, ablations and offline reporting.
-- Added a local browser lab with Russian and English, saved decisions, session isolation, optional budgeted decisions and repeatable browser comparisons.
-- Recorded the Windows native and portable smoke passes. Documented the decision pilot and the open Linux and hosting acceptance steps.
+First public version.
+
+- Refund agent in three variants: naive, checkpoints, protected.
+- Payment simulator with three contracts and its own ledger, read by a separate observer.
+- Failure rig with 15 kinds of real failures, A/A pairs, ablations and offline recalculation.
+- Browser lab in English and Russian. Recorded claims need no key; live claims use an access key and a daily budget.
+- Linux matrix of 9,000 injections and a Windows run of every failure.
+- Two pilots with live models.

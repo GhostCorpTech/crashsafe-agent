@@ -1,5 +1,15 @@
-# 002 · Treat an empty search as inconclusive
+# 002 · "Not found" is not an answer
 
-Accepted. A fixed retry delay makes the demo faster but permits a late duplicate in B. Use bounded lookup and hold the original reservation until confirmation or review. Search visibility can lag the gateway commit. The last negative observation has no power to cancel a request already in flight.
+**Problem.** Gateway B can look up a payment by our reference, but new payments show up with a delay, and a request may still be on its way.
 
-Compare F08, F09 and F13 for mode B. The [controls](../NATIVE.md#controls) remove the wait window or retry after an empty search. The trade-off appears as more reviews and a tail of requests without a payment.
+| Option | Why not, or why |
+|---|---|
+| Search once, then resend | Pays twice whenever the search lags. The checkpoint baseline does this. |
+| Wait a fixed time, then resend | Rarer duplicates, but still duplicates, and nobody notices them. |
+| **Search with growing pauses, then ask a person** | Never resends. The price is a review for every payment that stays invisible past the window. |
+
+**Decision.** Pauses grow from 0.25 to 1.5 seconds inside a five-second window. The amount stays reserved the whole time. A match must agree on every field, not only on the reference.
+
+**Evidence.** The `no_window` ablation sends payable claims to review, and `unsafe_retry_b` pays twice. Both are in the [controls](../MATRIX.md#controls).
+
+**Residual risk.** A payment can land after the agent has given up. See [late postings](../MATRIX.md#late-postings).
