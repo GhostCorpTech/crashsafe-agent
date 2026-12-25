@@ -1,0 +1,186 @@
+name: crashsafe-agent
+x-log: &logs
+  driver: json-file
+  options: {max-size: "4m",max-file: "3"}
+
+x-runtime: &runtime
+  build: {context: .,target: backend}
+  image: crashsafe-agent:local
+  init: true
+  restart: unless-stopped
+  logging: *logs
+  mem_limit: 320m
+  cpus: 0.55
+  pids_limit: 65
+  read_only: true
+  tmpfs: ["/tmp:size=32m,mode=1777"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+
+x-cluster: &cluster
+  image: postgres:18-bookworm
+  restart: unless-stopped
+  logging: *logs
+  cpus: 0.65
+  mem_limit: 448m
+  pids_limit: 100
+  shm_size: 96m
+  command: ["postgres", "-c", "max_connections=90", "-c", "shared_buffers=64MB", "-c", "fsync=on", "-c", "synchronous_commit=on"]
+  healthcheck:
+    test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+    timeout: 4s
+    start_period: 12s
+    interval: 3s
+    retries: 22
+
+x-check: &check
+  test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health',timeout=2)"]
+  timeout: 4s
+  interval: 8s
+  retries: 8
+  start_period: 10s
+
+x-dsn: &agent "postgresql://app:${AGENT_PASSWORD:?use tools/env.py}@agent-db:5432/agent"
+x-ledger: &gateway "postgresql://app:${GATEWAY_PASSWORD:?use tools/env.py}@gateway-db:5432/gateway"
+x-witness: &observer "postgresql://ledger_reader:${OBSERVER_PASSWORD:?use tools/env.py}@gateway-db:5432/gateway"
+
+services:
+  agent-db:
+    ports: ["127.0.0.1:55431:5432"]
+    <<: *cluster
+    networks: [journal]
+    environment:
+      POSTGRES_DB: agent
+      POSTGRES_PASSWORD: "${CLUSTER_PASSWORD:?use tools/env.py}"
+      APP_PASSWORD: "${AGENT_PASSWORD:?use tools/env.py}"
+    volumes:
+      - agent_data:/var/lib/postgresql
+      - ./infra/init_db.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+  gateway-db:
+    ports: ["127.0.0.1:55432:5432"]
+    <<: *cluster
+    networks: [postings]
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_PASSWORD: "${CLUSTER_PASSWORD:?use tools/env.py}"
+      APP_PASSWORD: "${GATEWAY_PASSWORD:?use tools/env.py}"
+      OBSERVER_PASSWORD: "${OBSERVER_PASSWORD:?use tools/env.py}"
+    volumes:
+      - gateway_data:/var/lib/postgresql
+      - ./infra/init_db.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+  schema:
+    <<: *runtime
+    networks: [journal,postings]
+    restart: "no"
+    depends_on:
+      agent-db: {condition: service_healthy}
+      gateway-db: {condition: service_healthy}
+    command: ["sh","-ec","python -m crashsafe.db agent && python -m crashsafe.db gateway"]
+    environment: {AGENT_DSN: *agent, GATEWAY_DSN: *gateway}
+  gateway:
+    <<: *runtime
+    networks: [postings,upstream]
+    command: ["uvicorn","services.gateway.app:create_gateway","--factory","--host","0.0.0.0","--port","8000","--no-access-log"]
+    depends_on: {schema: {condition: service_completed_successfully}}
+    healthcheck: *check
+    environment:
+      GATEWAY_DSN: *gateway
+      CONTROL_TOKEN: "${CONTROL_TOKEN:?use tools/env.py}"
+  observer:
+    <<: *runtime
+    networks: [postings,observe]
+    command: ["uvicorn","services.gateway.app:create_observer","--factory","--host","0.0.0.0","--port","8000","--no-access-log"]
+    depends_on: {schema: {condition: service_completed_successfully}}
+    healthcheck: *check
+    environment:
+      OBSERVER_DSN: *observer
+      OBSERVER_TOKEN: "${OBSERVER_TOKEN:?use tools/env.py}"
+  proxy:
+    <<: *runtime
+    networks: [upstream,transport]
+    command: ["python","-m","services.fault_proxy.server"]
+    environment:
+      GATEWAY_URL: http://gateway:8000
+      PROXY_CONTROL_TOKEN: "${PROXY_CONTROL_TOKEN:?use tools/env.py}"
+      PROXY_PORT: "8020"
+    depends_on: {gateway: {condition: service_healthy}}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8020/health',timeout=2)"]
+  supervisor:
+    <<: *runtime
+    command: ["python","-m","crashsafe.runner"]
+    cpus: 1.65
+    mem_limit: 1200m
+    pids_limit: 140
+    stop_grace_period: 15s
+    networks: [journal,transport,upstream]
+    environment:
+      AGENT_DSN: *agent
+      CONTROL_TOKEN: "${CONTROL_TOKEN:?use tools/env.py}"
+      PROXY_CONTROL_TOKEN: "${PROXY_CONTROL_TOKEN:?use tools/env.py}"
+      PROXY_URL: http://proxy:8020
+      GATEWAY_URL: http://gateway:8000
+      DEMO_MAX_SESSIONS: "${DEMO_MAX_SESSIONS:-6}"
+    depends_on:
+      proxy: {condition: service_healthy}
+      gateway: {condition: service_healthy}
+  api:
+    ports: ["127.0.0.1:8000:8000"]
+    <<: *runtime
+    networks: [journal,observe,frontend]
+    command: ["uvicorn","crashsafe.api:create_api","--factory","--host","0.0.0.0","--port","8000","--no-access-log","--no-proxy-headers"]
+    mem_limit: 512m
+    cpus: 1.0
+    environment:
+      AGENT_DSN: *agent
+      OBSERVER_URL: http://observer:8000
+      OBSERVER_TOKEN: "${OBSERVER_TOKEN:?use tools/env.py}"
+      DEMO_MAX_SESSIONS: "${DEMO_MAX_SESSIONS:-6}"
+      DEMO_SERVER_RUNS: "${DEMO_SERVER_RUNS:-100}"
+      DEMO_DAILY_BUDGET_USD: "${DEMO_DAILY_BUDGET_USD:-}"
+      DEMO_LIVE_ENABLED: "${DEMO_LIVE_ENABLED:-false}"
+      PROVIDER_CAP_VERIFIED: "${PROVIDER_CAP_VERIFIED:-false}"
+      DEMO_MODEL: "${DEMO_MODEL:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      MAX_BILLED_INPUT_TOKENS: "${MAX_BILLED_INPUT_TOKENS:-}"
+      INPUT_USD_PER_MILLION: "${INPUT_USD_PER_MILLION:-}"
+      OUTPUT_USD_PER_MILLION: "${OUTPUT_USD_PER_MILLION:-}"
+    depends_on:
+      observer: {condition: service_healthy}
+      supervisor: {condition: service_started}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health',timeout=2)"]
+  web:
+    ports: ["127.0.0.1:8080:8080"]
+    build: {context: .,target: web}
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.35
+    pids_limit: 32
+    logging: *logs
+    networks: [frontend]
+    cap_drop: ["ALL"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=24m,mode=1777"]
+    depends_on: {api: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD-SHELL","wget -T 3 -qO- http://127.0.0.1:8080/api/v1/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+networks:
+  frontend: {}
+  journal: {internal: true}
+  transport: {internal: true}
+  observe: {internal: true}
+  upstream: {internal: true}
+  postings: {internal: true}
+
+volumes:
+  agent_data: {}
+  gateway_data: {}

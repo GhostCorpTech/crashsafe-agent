@@ -1,0 +1,20 @@
+{
+  "case": "case-32",
+  "decision": {
+    "amount_minor": null,
+    "decision": "reject",
+    "missing_fields": [],
+    "reason_code": "duplicate_request"
+  },
+  "http_code": 200,
+  "ms": 49244,
+  "reported_model_matches": true,
+  "request_hash": "51e23671ddf079845597f238f931b7b2b056b3e6a3ee98907ab8fbcbd2e0fbc9",
+  "requested_at": "2026-12-25T04:08:05.274530+00:00",
+  "status": "completed",
+  "usage": [
+    194,
+    213,
+    0
+  ]
+}

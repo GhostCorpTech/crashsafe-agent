@@ -1,0 +1,15 @@
+{
+  "case": "probe-format",
+  "decision": null,
+  "http_code": 200,
+  "ms": 10535,
+  "reported_model_matches": true,
+  "request_hash": "e55858baafb2758277f2c22008e176db3cdfefd035c4c45c7e7f3a7cbe448787",
+  "requested_at": "2026-12-24T17:38:37.408071+00:00",
+  "status": "invalid",
+  "usage": [
+    191,
+    220,
+    0
+  ]
+}

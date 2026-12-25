@@ -1,8 +1,5 @@
-import os
-import signal
 import socket
 import subprocess
-import sys
 import time
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime, timedelta
@@ -13,7 +10,8 @@ from uuid import UUID
 import httpx
 import uvicorn
 
-from crashsafe.db import ROOT, Database, migrate
+from crashsafe.children import spawn_worker, stop_process
+from crashsafe.db import Database, migrate
 from crashsafe.store import make_run, make_session, save_decision
 from services.fault_proxy.server import Proxy
 from services.gateway.app import gateway, observer
@@ -57,46 +55,6 @@ def loopback_client(url: str, token: str = "") -> httpx.Client:
         timeout=6,
         headers={"Authorization": f"Bearer {token}"} if token else {},
     )
-
-
-def child_environment(**values: str) -> dict:
-    allowed = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "SYSTEMDRIVE", "LANG", "LC_ALL"}
-    env = {key: value for key, value in os.environ.items() if key.upper() in allowed}
-    env["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT)))
-    env["PYTHONUNBUFFERED"] = "1"
-    return env | values
-
-
-def spawn_worker(run_id: UUID, **env: str) -> subprocess.Popen:
-    return subprocess.Popen(
-        [sys.executable, "-m", "crashsafe.worker", str(run_id)],
-        cwd=ROOT,
-        env=child_environment(**env),
-        stdin=subprocess.DEVNULL,
-    )
-
-
-def stop_process(proc: subprocess.Popen) -> None:
-    if proc.poll() is None:
-        proc.kill()
-    proc.wait(timeout=5)
-
-
-def process_signal(proc: subprocess.Popen, sig: signal.Signals) -> None:
-    if proc.poll() is not None:
-        raise RuntimeError("child_already_exited")
-    if hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"):
-        try:
-            fd = os.pidfd_open(proc.pid)
-        except OSError:
-            proc.send_signal(sig)
-        else:
-            try:
-                signal.pidfd_send_signal(fd, sig)
-            finally:
-                os.close(fd)
-    else:
-        proc.send_signal(sig)
 
 
 class Lab:

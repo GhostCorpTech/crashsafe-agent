@@ -1,0 +1,10 @@
+{
+  "case": "case-16",
+  "decision": null,
+  "http_code": 200,
+  "ms": 32618,
+  "request_hash": "80f5392dfcb344cc68b9b4fac46c6ca2c54f71dc257bdd1218cca13036135880",
+  "requested_at": "2026-12-24T23:12:15.895922+00:00",
+  "status": "transport_unknown",
+  "usage": null
+}

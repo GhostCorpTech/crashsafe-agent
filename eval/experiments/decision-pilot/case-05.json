@@ -1,0 +1,15 @@
+{
+  "case": "case-05",
+  "decision": null,
+  "http_code": 200,
+  "ms": 13392,
+  "reported_model_matches": true,
+  "request_hash": "53d783a1dccf54766d76b8a2b026de969d3db541e519bedc54d927ea2d7e8f3a",
+  "requested_at": "2026-12-24T17:40:54.337198+00:00",
+  "status": "invalid",
+  "usage": [
+    196,
+    220,
+    0
+  ]
+}

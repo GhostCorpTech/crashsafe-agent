@@ -1,0 +1,10 @@
+{
+  "case": "case-26",
+  "decision": null,
+  "http_code": 504,
+  "ms": 60170,
+  "request_hash": "9fa9c0991164979d10bf1a42bf9edc78b5b447f56ebc480aa61cb3004d276fb8",
+  "requested_at": "2026-12-24T23:20:47.361336+00:00",
+  "status": "provider_failed",
+  "usage": null
+}
