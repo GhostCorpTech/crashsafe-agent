@@ -56,6 +56,8 @@ import {
   examples,
   faults,
   label,
+  missing,
+  modelCalls,
   money,
   options,
   time,
@@ -788,10 +790,15 @@ function Launcher() {
                         "Один вызов по вашему нажатию.",
                       )
                     : run?.decision_source === "live"
-                      ? t(
-                          "Live decision saved to the journal",
-                          "Решение модели сохранено в журнале",
-                        )
+                      ? run.fence > 1
+                        ? t(
+                            "Restarted from the journal · Model not called again",
+                            "Продолжено по журналу · Модель повторно не вызывалась",
+                          )
+                        : t(
+                            "Live decision saved to the journal",
+                            "Решение модели сохранено в журнале",
+                          )
                       : run?.decision_source === "reused"
                         ? t(
                             "Saved decision · No new model call",
@@ -934,10 +941,7 @@ function Launcher() {
                           "Заявка отклонена по правилам",
                         )
                       : run.status === "need_info"
-                        ? t(
-                            "The request is missing a refund amount",
-                            "Уточните сумму возврата",
-                          )
+                        ? missing(run, ru)
                         : run.status === "succeeded"
                           ? (item.ledger?.payments.length ?? 0) > 1
                             ? t(
@@ -1055,7 +1059,7 @@ function Launcher() {
                   {run?.decision_id
                     ? t("Decision ", "Решение ") + run.decision_id.slice(0, 8)
                     : t("Agent database", "База агента")}{" "}
-                  · {run?.usage ? "1" : 0} {t("model calls", "вызовов модели")}
+                  · {modelCalls(run, ru)}
                 </div>
               </div>
               <div className="panel feed">
