@@ -1,2 +1,6 @@
 crashsafe-agent
 Copyright 2026 GhostCorp
+
+The browser distribution includes React and React DOM with Scheduler
+(MIT) and Lucide icons (ISC and MIT). The upstream copyright and license
+terms are reproduced in LICENSES/.

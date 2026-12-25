@@ -6,9 +6,70 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      journal:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_PASSWORD: local-ci
+        ports: ["5432/tcp"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+      ledger:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_PASSWORD: local-ci
+        ports: ["5432/tcp"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: Run integration and property tests
+        env:
+          TEST_AGENT_DSN: "postgresql://postgres:local-ci@127.0.0.1:${{ job.services.journal.ports[5432] }}/postgres"
+          TEST_GATEWAY_DSN: "postgresql://postgres:local-ci@127.0.0.1:${{ job.services.ledger.ports[5432] }}/postgres"
+        run: uv run pytest -q
+      - name: Recompute published evidence without credentials
+        env:
+          PYTHONPATH: src
+        run: |
+          uv run python -m eval.report --check
+          uv run python -m eval.report --check --data eval/data/smoke --output docs/SMOKE.md
+          uv run python -m eval.pilot --check
+          uv run python -m tools.evidence --check
+      - name: Exercise the Linux evaluation image
+        run: |
+          docker compose -f docker-compose.eval.yml run --name validation --build evaluation --profile smoke --output /results/smoke
+          mkdir -p artifacts
+          docker cp validation:/results/smoke artifacts/
+          uv run python -m eval.report --data artifacts/smoke --output artifacts/report.md
+          uv run python -m eval.report --data artifacts/smoke --output artifacts/report.md --check
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web --no-audit --no-fund
+      - run: npm run lint --prefix web
+      - run: npm run build --prefix web
+      - run: python tools/env.py
+      - name: Validate demo configuration using an ephemeral loopback port
+        env:
+          DEMO_PORT: "18086"
+        run: docker compose -f docker-compose.demo.yml config -q
+      - run: docker compose up --wait --build --wait-timeout 210
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Compare payments, check review, switch language and test mobile
+        run: node web/tools/capture.cjs
+      - name: Close the CI stack
+        if: always() && hashFiles('.env') != ''
+        run: docker compose down -v
