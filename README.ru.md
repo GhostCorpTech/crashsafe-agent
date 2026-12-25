@@ -101,7 +101,7 @@ flowchart LR
 uv run python -m tools.check
 ```
 
-Прогнать всю матрицу заново. У нас на четырёх ядрах заняло 1 ч 43 мин, API-ключ не нужен:
+Прогнать всю матрицу заново. У нас с лимитом в три процессорных ядра заняло 1 ч 43 мин, API-ключ не нужен:
 
 ```sh
 docker compose -f docker-compose.eval.yml run --build evaluation

@@ -12,4 +12,4 @@
 
 **Evidence.** The `no_window` ablation sends payable claims to review, and `unsafe_retry_b` pays twice. Both are in the [controls](../MATRIX.md#controls).
 
-**Residual risk.** A payment can land after the agent has given up. See [late postings](../MATRIX.md#late-postings).
+**Residual risk.** A payment can stay invisible longer than the window. The column "Reviews with payment" for gateway B in the [matrix](../MATRIX.md#results-by-fault) counts them: the money has left and a person still has to look.

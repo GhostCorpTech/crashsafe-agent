@@ -101,7 +101,7 @@ Recompute every number in this file from the raw receipts, offline:
 uv run python -m tools.check
 ```
 
-Run the whole matrix again. It took 1 h 43 min on four cores and needs no API key:
+Run the whole matrix again. It took us 1 h 43 min within a limit of three CPUs and needs no API key:
 
 ```sh
 docker compose -f docker-compose.eval.yml run --build evaluation
