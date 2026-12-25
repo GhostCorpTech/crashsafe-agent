@@ -19,8 +19,7 @@ jobs:
           mkdir -p artifacts/final
           docker cp final-results:/results/final/manifest.json artifacts/final/
           docker cp final-results:/results/final/trials.jsonl.gz artifacts/final/
-          uv run python -m eval.report --data artifacts/final --output artifacts/FINAL.md
-          uv run python -m eval.report --data artifacts/final --output artifacts/FINAL.md --check
+          PYTHONPATH=src uv run python -m eval.report --data artifacts/final --output artifacts/MATRIX.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-fault-evidence

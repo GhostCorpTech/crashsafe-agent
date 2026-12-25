@@ -32,20 +32,13 @@ jobs:
           TEST_GATEWAY_DSN: "postgresql://postgres:local-ci@127.0.0.1:${{ job.services.ledger.ports[5432] }}/postgres"
         run: uv run pytest -q
       - name: Recompute published evidence without credentials
-        env:
-          PYTHONPATH: src
-        run: |
-          uv run python -m eval.report --check
-          uv run python -m eval.report --check --data eval/data/smoke --output docs/SMOKE.md
-          uv run python -m eval.pilot --check
-          uv run python -m tools.evidence --check
+        run: uv run python -m tools.check
       - name: Exercise the Linux evaluation image
         run: |
           docker compose -f docker-compose.eval.yml run --name validation --build evaluation --profile smoke --output /results/smoke
           mkdir -p artifacts
           docker cp validation:/results/smoke artifacts/
-          uv run python -m eval.report --data artifacts/smoke --output artifacts/report.md
-          uv run python -m eval.report --data artifacts/smoke --output artifacts/report.md --check
+          PYTHONPATH=src uv run python -m eval.report --data artifacts/smoke --output artifacts/report.md
 
   demo:
     runs-on: ubuntu-latest
@@ -61,10 +54,14 @@ jobs:
       - run: npm run lint --prefix web
       - run: npm run build --prefix web
       - run: python tools/env.py
-      - name: Validate demo configuration using an ephemeral loopback port
+      - name: Start the server stack and reach it through its only published port
         env:
           DEMO_PORT: "18086"
-        run: docker compose -f docker-compose.demo.yml config -q
+          COMPOSE_FILE: docker-compose.demo.yml
+        run: |
+          docker compose up --wait --build --wait-timeout 210
+          curl -fsS http://127.0.0.1:18086/api/v1/health
+          docker compose down -v
       - run: docker compose up --wait --build --wait-timeout 210
       - run: npx playwright install --with-deps chromium
         working-directory: web
