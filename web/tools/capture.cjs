@@ -25,16 +25,20 @@ async function run() {
             trace.push([resp.status(), new URL(resp.url()).pathname]);
     });
     page.on("console", (msg) => {
-        if (msg.type() === "error") trace.push(msg.type());
+        if (msg.type() === "error") trace.push(msg.text());
     });
     const byTest = (id) => page.getByTestId(id);
     const screenshot = async (name) => {
-        await page.evaluate(() => document.fonts.ready);
+        // Set the property directly. An injected <style> would violate the server's CSP.
+        await page.evaluate(async () => {
+            await document.fonts.ready;
+            const clock = document.querySelector(".clock span");
+            if (clock) clock.style.visibility = "hidden";
+        });
         await page.screenshot({
             path: path.join(out, name + ".png"),
             fullPage: true,
             animations: "disabled",
-            style: ".clock span {visibility:hidden}",
         });
     };
     const click = async (id) => {

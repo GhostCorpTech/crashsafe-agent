@@ -174,7 +174,8 @@ services:
 networks:
   frontend:
     ipam:
-      config: [{subnet: 172.30.197.0/28}]
+      # Dynamic addresses start at .8, so no container can take the fixed one of web.
+      config: [{subnet: 172.30.197.0/28, ip_range: 172.30.197.8/29}]
   journal: {internal: true}
   transport: {internal: true}
   observe: {internal: true}

@@ -20,7 +20,7 @@ RUN npm ci --no-fund --no-audit
 COPY web .
 RUN npm run build
 
-FROM nginx:1.28-alpine AS web
+FROM nginx:1.30-alpine AS web
 COPY infra/nginx.conf /etc/nginx/nginx.conf
 COPY --from=frontend /web/dist /usr/share/nginx/html
 USER nginx
