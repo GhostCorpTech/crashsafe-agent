@@ -1,0 +1,22 @@
+{
+  "case": "case-41",
+  "decision": {
+    "amount_minor": null,
+    "decision": "need_info",
+    "missing_fields": [
+      "order_reference"
+    ],
+    "reason_code": "missing_details"
+  },
+  "http_code": 200,
+  "ms": 5879,
+  "reported_model_matches": true,
+  "request_hash": "65f79ef4ac8d3fa3fb6734951afcff3ed870f27a1f754c830eb92ea7b6294fbc",
+  "requested_at": "2026-12-25T07:16:19.036431+00:00",
+  "status": "completed",
+  "usage": [
+    196,
+    56,
+    0
+  ]
+}

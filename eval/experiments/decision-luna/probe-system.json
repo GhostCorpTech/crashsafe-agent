@@ -1,0 +1,17 @@
+{
+  "case": "probe-system",
+  "decision": {
+    "test_value": "refund-evaluation-834"
+  },
+  "http_code": 200,
+  "ms": 3818,
+  "reported_model_matches": true,
+  "request_hash": "fe217353d7a28993464b5132a15d758da058c9e236120ac29b33c29aeda8b197",
+  "requested_at": "2026-12-25T07:13:03.373557+00:00",
+  "status": "completed",
+  "usage": [
+    51,
+    17,
+    0
+  ]
+}

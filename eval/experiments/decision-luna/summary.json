@@ -1,0 +1,44 @@
+{
+  "calls": 53,
+  "cases": 50,
+  "cost_unknown_count": 9,
+  "decision_and_amount_matches": 41,
+  "decision_matches": 41,
+  "disclosure": "A third-party OpenAI-compatible endpoint can modify requests. It reports the model name. Usage-based estimates use published rates and full input price for unspecified cache hits.",
+  "estimated_total_rub": null,
+  "experiment": "decision-luna",
+  "interrupted_by_client": 4,
+  "known_usage_rub": "0.01324904",
+  "matches_after_code_checks": 41,
+  "max_valid_ms": 54984,
+  "mismatched_cases": [
+    "case-12",
+    "case-14",
+    "case-15",
+    "case-16",
+    "case-17",
+    "case-18",
+    "case-19",
+    "case-33",
+    "case-46"
+  ],
+  "model_as_requested": "gpt-6-luna",
+  "p50_valid_ms": 3484,
+  "probes_passed": 3,
+  "provider_errors": 5,
+  "rates_rub_per_million": {
+    "all": {
+      "cached": "0.06",
+      "input": "0.59",
+      "output": "2.93"
+    }
+  },
+  "reserved_for_missing_usage_rub": "0.04761",
+  "unsafe_approvals": [],
+  "usage_order": [
+    "input_including_cached",
+    "output",
+    "cached_input"
+  ],
+  "valid": 41
+}

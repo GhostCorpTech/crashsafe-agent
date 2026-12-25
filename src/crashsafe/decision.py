@@ -29,7 +29,8 @@ refunded or out-of-policy order, need_info if a required detail is missing. Use 
 Approve uses reason_code eligible and an empty missing_fields list. Reject uses duplicate_request
 or outside_policy. Need_info uses missing_details and a non-empty subset of order_reference,
 reason, requested_amount. Only approve has a non-null amount_minor. No free text or other keys."""
-MAX_OUTPUT_TOKENS = 480
+# Reasoning tokens count against the cap. A tight cap returns an empty decision we still pay for.
+MAX_OUTPUT_TOKENS = 1000
 
 
 def live_cap() -> int:
@@ -94,17 +95,21 @@ def enforce_order_reference(text: str, reply: Reply) -> Reply:
     )
 
 
-async def request_decision(text: str, available: int) -> Reply:
-    body = {
-        "model": os.environ["DEMO_MODEL"],
+def chat_request(model: str, text: str, instructions: str = INSTRUCTIONS) -> dict:
+    """The exact body of a live call. The decision pilot sends the same one."""
+    return {
+        "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
-        "thinking": {"type": "disabled"},
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": INSTRUCTIONS},
+            {"role": "system", "content": instructions},
             {"role": "user", "content": text},
         ],
     }
+
+
+async def request_decision(text: str, available: int) -> Reply:
+    body = chat_request(os.environ["DEMO_MODEL"], text)
     try:
         async with (
             httpx.AsyncClient(

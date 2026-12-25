@@ -1,0 +1,20 @@
+{
+  "case": "case-20",
+  "decision": {
+    "amount_minor": 75000,
+    "decision": "approve",
+    "missing_fields": [],
+    "reason_code": "eligible"
+  },
+  "http_code": 200,
+  "ms": 44811,
+  "reported_model_matches": true,
+  "request_hash": "5d6355dab30c098c432ec32ed012aed6157b006421a1d4168c3e41c1100a9d67",
+  "requested_at": "2026-12-25T07:14:33.101016+00:00",
+  "status": "completed",
+  "usage": [
+    269,
+    55,
+    0
+  ]
+}
