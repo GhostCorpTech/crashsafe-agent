@@ -16,6 +16,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers, MutableHeaders
 
 from crashsafe.access import authorized, issue_session, quote, rate_command, reserve
 from crashsafe.commands import apply, current_plan, finish_model, owned_run, replicate
@@ -189,6 +190,53 @@ def get_session(db, request: Request, *, touch=False) -> dict:
     }
 
 
+class RequestBoundary:
+    """Refuse unexpected bodies and mark responses as private.
+
+    This is plain ASGI on purpose. The decorator form of HTTP middleware wraps the receive
+    channel, after which `request.is_disconnected()` never reports a closed tab and an
+    abandoned model call runs to completion at our expense.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    @staticmethod
+    def refusal(method: str, headers: Headers) -> tuple[int, str] | None:
+        if method in ("GET", "HEAD"):
+            return None
+        if not headers.get("content-type", "").startswith("application/json"):
+            return 415, "json_required"
+        length = headers.get("content-length", "")
+        if not length.isdecimal():
+            return 411, "length_required"
+        if int(length) > 8192:
+            return 413, "body_too_large"
+        if headers.get("sec-fetch-site") == "cross-site":
+            return 403, "cross_site"
+        return None
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def private(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["Referrer-Policy"] = "no-referrer"
+            await send(message)
+
+        refused = self.refusal(scope["method"], Headers(scope=scope))
+        if refused:
+            await JSONResponse({"detail": refused[1]}, status_code=refused[0])(
+                scope, receive, private
+            )
+            return
+        await self.app(scope, receive, private)
+
+
 def create_api() -> FastAPI:
     db = Database(os.environ["AGENT_DSN"], pool_size=16)
     witness = httpx.Client(
@@ -217,19 +265,7 @@ def create_api() -> FastAPI:
     async def validation(_req: Request, _exc: RequestValidationError):
         return JSONResponse({"detail": "invalid_request"}, status_code=422)
 
-    @app.middleware("http")
-    async def restrict(request: Request, call_next):
-        if request.method not in ("GET", "HEAD"):
-            if not request.headers.get("content-type", "").startswith("application/json"):
-                return JSONResponse({"detail": "json_required"}, status_code=415)
-            if int(request.headers.get("content-length", "0")) > 8192:
-                return JSONResponse({"detail": "body_too_large"}, status_code=413)
-            if request.headers.get("sec-fetch-site") == "cross-site":
-                return JSONResponse({"detail": "cross_site"}, status_code=403)
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        return response
+    app.add_middleware(RequestBoundary)
 
     @app.get("/api/v1/health")
     def health():
