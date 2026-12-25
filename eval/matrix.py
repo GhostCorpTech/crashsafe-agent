@@ -22,7 +22,16 @@ from crashsafe.controller import Controller
 from crashsafe.db import ROOT
 from eval.harness import Lab, stop_process, until
 from eval.postgres import Postgres
-from eval.scenarios import BY_ID, CLEAN, FAULTS, MODES, MUTATIONS, SMOKE, VARIANTS, Fault
+from eval.scenarios import (
+    BY_ID,
+    CLEAN,
+    MODES,
+    VARIANTS,
+    Fault,
+    active_mutations,
+    primary_faults,
+    suffixes,
+)
 
 
 @dataclass(frozen=True)
@@ -37,25 +46,25 @@ class Trial:
 
 def trials(profile: str, seed: int):
     rng = random.Random(seed)
-    primary = FAULTS if profile in ("final", "native") else tuple(BY_ID[key] for key in SMOKE)
-    for fault in primary:
+    for fault in primary_faults(profile):
         for index in range(fault.count if profile == "final" else 1):
             variants = list(product(VARIANTS, MODES))
             rng.shuffle(variants)
             schedule_seed = rng.randrange(2**32)
             for variant, mode in variants:
                 yield Trial(f"{fault.id}-{index:03}", schedule_seed, variant, mode, fault)
-    for variant, mode in product(VARIANTS, MODES):
-        clean_seed = rng.randrange(2**32)
-        yield Trial("aa-left", clean_seed, variant, mode, CLEAN)
-        yield Trial("aa-right", clean_seed, variant, mode, CLEAN)
-    for mutation, mode, fault_id in MUTATIONS:
-        fault = BY_ID[fault_id]
-        if fault.action == "freeze" and os.name != "posix" and profile == "smoke":
-            continue
-        mutation_seed = rng.randrange(2**32)
-        yield Trial(f"control-{mutation}", mutation_seed, "full", mode, fault)
-        yield Trial(f"mutation-{mutation}", mutation_seed, "full", mode, fault, mutation)
+    for suffix in suffixes(profile):
+        for variant, mode in product(VARIANTS, MODES):
+            clean_seed = rng.randrange(2**32)
+            yield Trial(f"aa-left{suffix}", clean_seed, variant, mode, CLEAN)
+            yield Trial(f"aa-right{suffix}", clean_seed, variant, mode, CLEAN)
+        for mutation, mode, fault_id in active_mutations(profile, platform.system()):
+            fault = BY_ID[fault_id]
+            mutation_seed = rng.randrange(2**32)
+            yield Trial(f"control-{mutation}{suffix}", mutation_seed, "full", mode, fault)
+            yield Trial(
+                f"mutation-{mutation}{suffix}", mutation_seed, "full", mode, fault, mutation
+            )
 
 
 def run_settings(trial: Trial) -> dict:

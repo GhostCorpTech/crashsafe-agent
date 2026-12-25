@@ -162,13 +162,15 @@ Descriptive counts on this host. The final Linux protocol uses a larger sample.
 
 A/A outcome comparisons raised 0 alerts in 9 pairs.
 
-| Ablation | Gateway | Expected regression observed |
-|---|---|---|
-| no_reconcile | A | yes |
-| no_window | B | yes |
-| unsafe_retry_b | B | yes |
-| unstable_key | A | yes |
-| no_fence | A | yes |
+Each ablation removes one mechanism from the protected agent and replays the same seed.
+
+| Removed mechanism | Gateway | Fault | Pairs | Pairs that got worse in the expected way |
+|---|---|---|---:|---:|
+| no_reconcile | A | F08 | 1 | 1 |
+| no_window | B | F08 | 1 | 1 |
+| unsafe_retry_b | B | F08 | 1 | 1 |
+| unstable_key | A | F08 | 1 | 1 |
+| no_fence | A | F12 | 1 | 1 |
 
 ## Late postings
 
