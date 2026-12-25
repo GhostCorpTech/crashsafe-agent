@@ -1,0 +1,20 @@
+{
+  "case": "case-34",
+  "decision": {
+    "amount_minor": null,
+    "decision": "reject",
+    "missing_fields": [],
+    "reason_code": "outside_policy"
+  },
+  "http_code": 200,
+  "ms": 42793,
+  "reported_model_matches": true,
+  "request_hash": "dd11c7296c7497d137dd1dfde04a77d5bac462cdba4bac8938ed644df46fb51f",
+  "requested_at": "2026-12-25T04:09:54.680427+00:00",
+  "status": "completed",
+  "usage": [
+    192,
+    337,
+    0
+  ]
+}

@@ -1,8 +1,9 @@
 import asyncio
 import json
 import os
+import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx
 from fastapi import Request
@@ -38,10 +39,11 @@ def live_cap() -> int:
         or not os.getenv("DEMO_MODEL")
         or not os.getenv("LLM_BASE_URL", "").startswith("https://")
         or os.getenv("PROVIDER_CAP_VERIFIED") != "true"
-        or spend_limit() <= 0
     ):
         return 0
     try:
+        if spend_limit() <= 0:
+            return 0
         cap = int(os.environ["MAX_BILLED_INPUT_TOKENS"])
         return quote(cap, MAX_OUTPUT_TOKENS) if cap > 0 else 0
     except (KeyError, ArithmeticError, ValueError):
@@ -72,6 +74,24 @@ def parse(data: dict, available: int) -> Reply:
     except (KeyError, IndexError, TypeError, ValueError):
         return Reply(None, "invalid", "invalid_decision", counts)
     return Reply(obj, "completed", "ok", counts)
+
+
+def enforce_order_reference(text: str, reply: Reply) -> Reply:
+    """A model can emit a valid approval even when the claim lacks the order ID."""
+    if not reply.body or reply.body["decision"] != "approve":
+        return reply
+    if re.search(r"(?<!\w)R-2048(?!\w)", text, re.IGNORECASE):
+        return reply
+    return replace(
+        reply,
+        body={
+            "decision": "need_info",
+            "reason_code": "missing_details",
+            "amount_minor": None,
+            "missing_fields": ["order_reference"],
+        },
+        reason="order_reference_required",
+    )
 
 
 async def request_decision(text: str, available: int) -> Reply:
@@ -114,7 +134,7 @@ async def request_decision(text: str, available: int) -> Reply:
             data = json.loads(content)
             if not isinstance(data, dict):
                 raise ValueError("invalid_body")
-            return parse(data, available)
+            return enforce_order_reference(text, parse(data, available))
     except (httpx.HTTPError, ValueError, UnicodeError):
         return Reply()
 

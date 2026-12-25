@@ -29,6 +29,8 @@ docker compose up --build -d
 
 [Comparison](docs/images/comparison.png) · [Manual review](docs/images/review.png) · [Mobile](docs/images/mobile.png) · [Dark theme](docs/images/dark.png)
 
+On Windows with PostgreSQL 18 tools in PATH, Node and uv installed, run the [native launcher](tools/start.ps1) from the project root. It builds missing assets and serves the lab on loopback. The [deployment guide](docs/DEPLOY.md) also covers a custom PostgreSQL binary directory.
+
 ## What the observer measured
 
 <!-- results:begin -->
@@ -44,6 +46,10 @@ docker compose up --build -d
 One Windows run per combination of 15 faults, three gateway contracts and three strategies. The 28 control trials are separate. A review can contain an actual posting. The protected worker confirmed 29 refunds. Ten more posted but needed review. The other six stayed unposted. A late commit in F09/C shows why an operator must check before paying again.
 
 These counts describe the simulated gateways. Even under an independent sampling assumption, zero duplicates in 15 trials per mode gives a one-sided 95% upper limit of 18.10%. The planned Linux matrix of 9,000 primary trials is pending. [Protocol](docs/EVALUATION.md) · [Raw receipts](eval/data/native/) · [Live decision pilot](docs/PILOT.md)
+
+## What the live pilot caught
+
+We sent 50 synthetic claims plus three probes to a third-party OpenAI-compatible endpoint. It reported the requested model name and could modify the prompt. 20 claims passed validation and 19 matched both decision and amount. In case 46 an approval lacked the required order reference. Replaying that receipt now exercises a deterministic guard. Visitor-written claims and public hosting remain pending. [Pilot results, usage gaps and limitations](docs/PILOT.md)
 
 ## How recovery works
 

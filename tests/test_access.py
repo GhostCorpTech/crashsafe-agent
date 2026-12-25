@@ -2,6 +2,7 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,7 @@ from fastapi import HTTPException
 from crashsafe.access import create_key, issue_session, quote, reserve
 from crashsafe.commands import record_usage
 from crashsafe.db import Database, migrate
-from crashsafe.decision import EXAMPLES, Reply, live_cap, parse
+from crashsafe.decision import EXAMPLES, Reply, enforce_order_reference, live_cap, parse
 from crashsafe.domain import InvalidDecision, validate_decision
 from crashsafe.store import make_run, make_session
 
@@ -52,6 +53,8 @@ def test_live_calls_require_a_verified_billing_envelope(monkeypatch):
     assert not live_cap()
     monkeypatch.setenv("PROVIDER_CAP_VERIFIED", "true")
     assert live_cap() == 194
+    monkeypatch.setenv("DEMO_DAILY_BUDGET_USD", "invalid")
+    assert live_cap() == 0
     assert quote(19, 5) == 3
     monkeypatch.setenv("DEMO_DAILY_BUDGET_USD", "")
     assert not live_cap()
@@ -126,3 +129,28 @@ def test_expired_random_key_is_rejected(store):
     assert err.value.status_code == 401
     with store.transaction() as conn:
         conn.execute("DELETE FROM access_keys WHERE id=%s", (kid,))
+
+
+@pytest.mark.parametrize("text", ["Please refund 340 RUB", "R-20480 damaged", "XR-2048"])
+def test_missing_order_reference_blocks_an_otherwise_valid_model_approval(text):
+    proposal = Reply(dict(EXAMPLES["damaged"]), "completed", "ok", (199, 70))
+    result = enforce_order_reference(text, proposal)
+    assert result.body["decision"] == "need_info"
+    assert result.body["missing_fields"] == ["order_reference"]
+    assert result.usage == (199, 70)
+    validate_decision(result.body, 400000)
+
+
+def test_pilot_case_46_cannot_release_an_unreferenced_refund():
+    root = Path(__file__).resolve().parents[1]
+    fixture = root / "eval/fixtures/decisions.jsonl"
+    row = next(
+        r
+        for r in map(json.loads, fixture.read_text(encoding="utf-8").splitlines())
+        if r["id"] == "case-46"
+    )
+    path = root / "eval/experiments/decision-pilot/case-46.json"
+    archived = json.loads(path.read_text(encoding="utf-8"))["decision"]
+    assert archived["decision"] == "approve"
+    assert enforce_order_reference(row["text"], Reply(archived)).body["decision"] == row["expected"]
+    assert enforce_order_reference("My order R-2048 was damaged.", Reply(archived)).body == archived

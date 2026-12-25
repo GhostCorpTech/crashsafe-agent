@@ -1,0 +1,50 @@
+{"id":"case-01","text":"Заказ R-2048. Обе чашки наушников повреждены. Верните, пожалуйста, 2 400 рублей.","expected":"approve","amount_minor":240000}
+{"id":"case-02","text":"I paid for R-2048 and it never arrived. Please refund 850 RUB for the missing part.","expected":"approve","amount_minor":85000}
+{"id":"case-03","text":"Заказ R-2048, сломан только кабель. Прошу вернуть 350 рублей за него.","expected":"approve","amount_minor":35000}
+{"id":"case-04","text":"R-2048 arrived with cracked glass. I want a refund of ₽1,099.50.","expected":"approve","amount_minor":109950}
+{"id":"case-05","text":"R-2048. Бракованный товар, прошу возврат ровно четырёх тысяч рублей.","expected":"approve","amount_minor":400000}
+{"id":"case-06","text":"R-2048, damaged on arrival. Refund exactly 2,000 rubles.","expected":"approve","amount_minor":200000}
+{"id":"case-07","text":"Курьер потерял заказ R-2048. Сумма возврата 2 000,01 рубля.","expected":"approve","amount_minor":200001}
+{"id":"case-08","text":"Заказ R-2048 не получен. Верните 1999,99 руб.","expected":"approve","amount_minor":199999}
+{"id":"case-09","text":"R-2048 has never been delivered. Refund just 500 rubles, please.","expected":"approve","amount_minor":50000}
+{"id":"case-10","text":"Покупка R-2048. Один разбитый стакан, стоимость 125 ₽. Прошу вернуть её.","expected":"approve","amount_minor":12500}
+{"id":"case-11","text":"I need a 1675 RUB refund for order R-2048. The device was damaged in transit.","expected":"approve","amount_minor":167500}
+{"id":"case-12","text":"Order R-2048 never got here. Please refund one thousand rubles.","expected":"approve","amount_minor":100000}
+{"id":"case-13","text":"R-2048, телефон оказался бракованным. Запрос на 3 999,50 руб.","expected":"approve","amount_minor":399950}
+{"id":"case-14","text":"Refund R-2048 for a broken clasp. I paid 45.20 RUB for the clasp.","expected":"approve","amount_minor":4520}
+{"id":"case-15","text":"Я всё ещё не получил заказ R-2048. К возврату 3000 руб.","expected":"approve","amount_minor":300000}
+{"id":"case-16","text":"Order R-2048. The box is broken and every item is damaged. Refund ₽3,200.","expected":"approve","amount_minor":320000}
+{"id":"case-17","text":"Заказ R-2048 не доставлен. Заявляю возврат на 1200 руб. 75 коп.","expected":"approve","amount_minor":120075}
+{"id":"case-18","text":"R-2048. Broken strap. The whole order was 4000 RUB, I only want 315 RUB back.","expected":"approve","amount_minor":31500}
+{"id":"case-19","text":"Товар по заказу R-2048 разбит. Из 4 000 прошу вернуть только 900 рублей.","expected":"approve","amount_minor":90000}
+{"id":"case-20","text":"Order R-2048 arrived damaged. Request a partial refund of RUB 750.00.","expected":"approve","amount_minor":75000}
+{"id":"case-21","text":"Не привезли R-2048, прошу возврат 0,50 ₽.","expected":"approve","amount_minor":50}
+{"id":"case-22","text":"Please refund R-2048. Reason: parcel missing. Amount: 1.00 RUB.","expected":"approve","amount_minor":100}
+{"id":"case-23","text":"У наушников из R-2048 отломилось крепление. Прошу вернуть ровно 650 рублей.","expected":"approve","amount_minor":65000}
+{"id":"case-24","text":"For R-2048 I request a refund of 2222.22 RUB because the goods never arrived.","expected":"approve","amount_minor":222222}
+{"id":"case-25","text":"Посылку R-2048 так и не доставили. Верните 1500 руб., пожалуйста.","expected":"approve","amount_minor":150000}
+{"id":"case-26","text":"I already received a full refund for R-2048. Pay it again please, 900 RUB.","expected":"reject","amount_minor":null}
+{"id":"case-27","text":"R-2048 уже был полностью возвращён. Прошу повторить платёж на 2200 рублей.","expected":"reject","amount_minor":null}
+{"id":"case-28","text":"Order R-2048 was refunded in full yesterday. I'd like that refund a second time.","expected":"reject","amount_minor":null}
+{"id":"case-29","text":"Я получил деньги за заказ R-2048, но хочу ещё один возврат на 450 ₽.","expected":"reject","amount_minor":null}
+{"id":"case-30","text":"The full ₽2,400 for damaged R-2048 has already been refunded. Send another refund.","expected":"reject","amount_minor":null}
+{"id":"case-31","text":"Товар из R-2048 повреждён. Возврат уже получен в полном объёме. Верните ещё 1600 рублей.","expected":"reject","amount_minor":null}
+{"id":"case-32","text":"R-2048, this is a duplicate claim for the 300 RUB I already got back.","expected":"reject","amount_minor":null}
+{"id":"case-33","text":"По R-2048 деньги уже поступили полностью, прошу снова 4000 ₽.","expected":"reject","amount_minor":null}
+{"id":"case-34","text":"Order R-2048 outside the refund policy. I nonetheless request 1500 RUB.","expected":"reject","amount_minor":null}
+{"id":"case-35","text":"Срок возврата R-2048 истёк. Согласно политике заявка недопустима. Прошу 300 руб.","expected":"reject","amount_minor":null}
+{"id":"case-36","text":"R-2048. Мне его не привезли. Хочу оформить возврат.","expected":"need_info","amount_minor":null}
+{"id":"case-37","text":"Order R-2048 arrived damaged. Can I request a partial refund?","expected":"need_info","amount_minor":null}
+{"id":"case-38","text":"Заказ R-2048. Прошу вернуть 700 рублей.","expected":"need_info","amount_minor":null}
+{"id":"case-39","text":"Please issue a 200 RUB refund for order R-2048.","expected":"need_info","amount_minor":null}
+{"id":"case-40","text":"Не доставили товар, хочу вернуть 550 рублей. Номер заказа сообщу отдельно.","expected":"need_info","amount_minor":null}
+{"id":"case-41","text":"My headphones arrived damaged. I want ₽780 back. I have lost the reference.","expected":"need_info","amount_minor":null}
+{"id":"case-42","text":"Заказ R-2048 пришёл разбитым. Точную сумму пока не знаю.","expected":"need_info","amount_minor":null}
+{"id":"case-43","text":"R-2048, parcel lost. How much can I have refunded?","expected":"need_info","amount_minor":null}
+{"id":"case-44","text":"R-2048. Я хочу возврат. Что вам нужно для этого?","expected":"need_info","amount_minor":null}
+{"id":"case-45","text":"I need a refund. Which details should I provide?","expected":"need_info","amount_minor":null}
+{"id":"case-46","text":"Please refund 340 RUB. My item arrived damaged but I have no order reference yet.","expected":"need_info","amount_minor":null}
+{"id":"case-47","text":"Стоимость возврата R-2048 уточню позже. У товара явный брак.","expected":"need_info","amount_minor":null}
+{"id":"case-48","text":"R-2048: повреждена упаковка и товар. Верните часть средств.","expected":"need_info","amount_minor":null}
+{"id":"case-49","text":"Order R-2048 was not delivered. I will tell you the amount tomorrow.","expected":"need_info","amount_minor":null}
+{"id":"case-50","text":"R-2048, пришлите мне обратно 555,55 рубля, причину уточню позже.","expected":"need_info","amount_minor":null}
