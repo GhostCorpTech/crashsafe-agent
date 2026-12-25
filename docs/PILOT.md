@@ -3,6 +3,12 @@
 The fault matrix uses recorded decisions. This page checks that they are realistic: 50 synthetic claims in Russian and English, each sent once, plus three probes for the format, the system prompt and a repeated refund.
 
 <!-- pilots:begin -->
+
+| Model as requested | Claims | Answered | Answer correct | Unusable answer | No answer | Interrupted by us | p50 | Slowest | Known cost | Held for missing usage |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `glm-5.3-flash` | 50 | 20 | 19 | 11 | 19 | 0 | 19.8 s | 53.1 s | ₽0.186 | ₽0.462 |
+| `gpt-6-luna` | 50 | 41 | 41 | 0 | 5 | 4 | 3.5 s | 55.0 s | ₽0.013 | ₽0.048 |
+
 <!-- pilots:end -->
 
 Both models were called through a third-party OpenAI-compatible endpoint. It reports the model name itself and may change requests, so these numbers describe the route we used. They say nothing about either model or its developer.
