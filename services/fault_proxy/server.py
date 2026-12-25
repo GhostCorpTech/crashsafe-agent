@@ -14,7 +14,7 @@ from uuid import UUID
 import httpx
 
 from crashsafe.barriers import Barrier, barrier_from_env, no_barrier
-from crashsafe.http_support import digest
+from crashsafe.tokens import digest
 
 WORLD = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
 ROUTE = re.compile(rf"/work/({WORLD})/(refunds|crm/{WORLD}|mail)")

@@ -79,6 +79,60 @@ const statusText: Record<string, [string, string]> = {
   ],
   queue_full: ["Queue is full", "Очередь заполнена"],
   live_disabled: ["Live requests are disabled", "Живые запросы отключены"],
+  daily_runs_exhausted: [
+    "Today's live runs are used up. Examples still work.",
+    "Живые запуски на сегодня закончились. Примеры работают.",
+  ],
+  daily_budget_exhausted: [
+    "Today's model budget is spent. Examples still work.",
+    "Дневной бюджет на модель исчерпан. Примеры работают.",
+  ],
+  too_many_requests: [
+    "Too many attempts. Wait a minute.",
+    "Слишком много попыток. Подождите минуту.",
+  ],
+  command_rate_limited: [
+    "Too many actions. Wait a minute.",
+    "Слишком много действий. Подождите минуту.",
+  ],
+  session_limit: [
+    "This session has reached 20 runs. Reload to start a new one.",
+    "В сессии уже 20 запусков. Обновите страницу, чтобы начать новую.",
+  ],
+  session_queued: ["Waiting for a free slot", "Ждём свободное место"],
+  access_expired: ["The demo key has expired", "Срок ключа истёк"],
+  finish_current_run: [
+    "Finish or cancel the current run first",
+    "Сначала завершите или отмените текущий запуск",
+  ],
+  fault_point_passed: [
+    "Too late to inject this fault",
+    "Поздно внедрять этот сбой",
+  ],
+  fault_already_set: [
+    "This run already has a fault",
+    "В этом запуске сбой уже выбран",
+  ],
+  invalid_amount: [
+    "The amount must fit the order balance",
+    "Сумма должна укладываться в остаток по заказу",
+  ],
+  invalid_request: ["Check the entered values", "Проверьте введённые значения"],
+  network_error: ["Connection lost", "Нет связи с сервером"],
+  storage_unavailable: [
+    "The journal is unavailable. Try again.",
+    "Журнал недоступен. Повторите попытку.",
+  ],
+  interrupted: ["The model call was cancelled", "Вызов модели прерван"],
+  provider_unavailable: [
+    "The model provider did not answer",
+    "Провайдер модели не ответил",
+  ],
+  provider_error: ["Model provider error", "Ошибка провайдера модели"],
+  request_refused: [
+    "The model provider refused the request",
+    "Провайдер модели отклонил запрос",
+  ],
   decision_unknown_error: [
     "Decision outcome is unknown",
     "Исход обращения неизвестен",
@@ -133,6 +187,23 @@ export function describe(event: Trace, ru: boolean) {
     default:
       return label(event.kind, ru);
   }
+}
+const missingText: Record<string, [string, string]> = {
+  requested_amount: ["the refund amount", "сумму возврата"],
+  order_reference: ["the order number", "номер заказа"],
+  reason: ["the reason", "причину возврата"],
+};
+export function missing(run: Run, ru: boolean) {
+  const names = (run.decision?.missing_fields ?? []).map(
+    (field) => missingText[field]?.[ru ? 1 : 0] ?? human(field),
+  );
+  return (ru ? "Уточните: " : "The request is missing: ") + names.join(", ");
+}
+export function modelCalls(run: Run | undefined, ru: boolean) {
+  if (!run?.usage) return ru ? "без вызова модели" : "no model call";
+  const cost = run.usage.charged_micro;
+  const price = cost == null ? "" : " · $" + (cost / 1e6).toFixed(6);
+  return (ru ? "1 вызов модели" : "1 model call") + price;
 }
 export function verdict(run: Run | undefined, count: number, ru: boolean) {
   const t = (en: string, rus: string) => (ru ? rus : en);

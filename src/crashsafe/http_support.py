@@ -1,4 +1,3 @@
-import hashlib
 from secrets import compare_digest
 
 import psycopg
@@ -6,15 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
-
-def digest(secret: str) -> str:
-    return hashlib.sha256(secret.encode()).hexdigest()
-
-
-def bearer(header: str | None) -> str:
-    if header and header.startswith("Bearer ") and 0 < len(header[7:]) <= 256:
-        return header[7:]
-    return ""
+from crashsafe.tokens import bearer, digest
 
 
 def require_token(header: str | None, expected: str) -> None:

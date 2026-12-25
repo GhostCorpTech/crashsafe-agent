@@ -26,6 +26,7 @@ export type Run = {
     decision: string;
     reason_code: string;
     amount_minor?: number;
+    missing_fields?: string[];
   } | null;
   decision_source: string | null;
   decision_id: string | null;

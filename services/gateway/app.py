@@ -12,7 +12,8 @@ from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from crashsafe.db import Database
-from crashsafe.http_support import bearer, digest, require_token, storage_errors
+from crashsafe.http_support import require_token, storage_errors
+from crashsafe.tokens import bearer, digest
 
 Authorization = Annotated[str | None, Header()]
 Reference = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9._:-]+$")]
