@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- The server stack no longer asks for a fixed network range, so it starts on a host where that range is taken.
+
 ## 1.0.0
 
 First public version.
