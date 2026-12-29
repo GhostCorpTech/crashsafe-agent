@@ -20,6 +20,14 @@
 
 **Fix.** nginx accepts the forwarded address from private hops only.
 
+## The server stack claimed someone else's network
+
+**Symptom.** On the first real server Docker refused to start the stack: "networks have overlapping IPv4". Our own machines and CI had nothing else in that range.
+
+**Cause.** The API trusted the forwarded visitor address from one fixed IP, so the stack had to reserve a range for it.
+
+**Fix.** Docker picks the range. The API publishes no port, and nginx overwrites the header, so the API can trust its private network. Reproduced with the range occupied, then checked that visitors still have separate limits.
+
 ## Half of each recovery was spent compiling Python
 
 **Symptom.** The matrix ran far slower in the container than the waits in it explained.
